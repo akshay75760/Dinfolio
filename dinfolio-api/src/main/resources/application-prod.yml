@@ -1,31 +1,31 @@
 server:
   port: ${PORT:8080}
+  address: 0.0.0.0
 
 spring:
   datasource:
-    url: ${DB_URL}                 # Neon POOLED JDBC URL: jdbc:postgresql://<ep>-pooler.../dinfolio_db?sslmode=require
+    type: PostgreSQL
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
     hikari:
-      minimum-idle: 0              # Mandatory: lets Neon scale to zero after 5 min idle
+      minimum-idle: 0              # Lets Neon scale to zero after idle
       maximum-pool-size: 5
       idle-timeout: 60000          # Release idle sockets after 1 minute
-      max-lifetime: 240000         # Retire sockets at 4 minutes (before Neon idle cutoff)
-      connection-timeout: 15000    # Comfortably absorbs Neon's ~0.5-2s wake-up delay
+      max-lifetime: 240000         # Retire sockets at 4 minutes (before Neon cutoff)
+      connection-timeout: 20000    # Comfortably absorbs Neon's wake-up delay
   jpa:
     hibernate:
-      ddl-auto: validate           # Flyway owns schema DDL; Hibernate strictly validates
+      ddl-auto: update             # Auto create/update tables in Neon
     open-in-view: false
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
 
 springdoc:
   swagger-ui:
-    enabled: false                 # Disabled in production; kept enabled in local application.yml
+    enabled: true                  # Kept enabled so you can test endpoints via /swagger-ui.html
 
 app:
-  allow-signup: ${APP_ALLOW_SIGNUP:false}
-  jwt-secret: ${JWT_SECRET}
+  allow-signup: ${APP_ALLOW_SIGNUP:true}
+  jwt-secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
   jwt-expiration-days: 14
-  cors-allowed-origin: ${FRONTEND_URL}
+  cors-allowed-origin: ${FRONTEND_URL:https://dinfolio.vercel.app}

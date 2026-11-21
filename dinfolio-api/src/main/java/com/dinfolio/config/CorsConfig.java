@@ -7,13 +7,12 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 public class CorsConfig {
 
-    @Value("${app.cors-allowed-origin:http://localhost:5173}")
+    @Value("${app.cors-allowed-origin:https://dinfolio.vercel.app}")
     private String allowedOrigin;
 
     @Bean
@@ -21,16 +20,17 @@ public class CorsConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         
         configuration.setAllowedOriginPatterns(List.of(
+                "https://dinfolio.vercel.app",
+                "https://*.vercel.app",
                 "http://localhost:[*]",
                 "http://127.0.0.1:[*]",
                 "http://192.168.*:[*]",
                 "http://10.*:[*]",
-                "https://*.vercel.app",
                 allowedOrigin
         ));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
-        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition", "*"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

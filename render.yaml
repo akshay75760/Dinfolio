@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: dinfolio-api
+    runtime: docker
+    rootDir: dinfolio-api
+    dockerfilePath: Dockerfile
+    plan: free
+    envVars:
+      - key: DB_TYPE
+        value: PostgreSQL
+      - key: DB_DRIVER
+        value: org.postgresql.Driver
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        value: neondb_owner
+      - key: DB_PASSWORD
+        sync: false
+      - key: FRONTEND_URL
+        value: https://dinfolio.vercel.app
+      - key: APP_ALLOW_SIGNUP
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
