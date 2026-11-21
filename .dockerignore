@@ -1,0 +1,5 @@
+frontEnd/
+.git/
+target/
+dinfolio-api/target/
+*.md
