@@ -1,0 +1,26 @@
+package com.dinfolio.expense.dto;
+
+import com.dinfolio.expense.Category;
+import com.dinfolio.expense.PaymentMode;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+public record CreateExpenseRequest(
+        @NotNull(message = "Amount is required")
+        @Positive(message = "Amount must be greater than zero")
+        BigDecimal amount,
+
+        @NotNull(message = "Category is required")
+        Category category,
+
+        @NotNull(message = "Payment mode is required")
+        PaymentMode paymentMode,
+
+        @Size(max = 255, message = "Note cannot exceed 255 characters")
+        String note,
+
+        LocalDate spentDate // Optional: defaults to IST today if null
+) {}

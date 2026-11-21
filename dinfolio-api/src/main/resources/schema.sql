@@ -1,0 +1,272 @@
+-- =====================================================================================
+-- DINFOLIO — ALL-IN-ONE MANUAL DATABASE SCHEMA SCRIPT
+-- =====================================================================================
+-- Purpose:
+-- If any table does not exist in your database, execute the corresponding SQL block
+-- below manually in your DB client (pgAdmin, DBeaver, MySQL Workbench, SQL Developer, psql).
+--
+-- Contents:
+--   1. POSTGRESQL SCHEMA (Local PostgreSQL, Neon Serverless, Supabase, RDS)
+--   2. MYSQL SCHEMA (MySQL 8.0+, MariaDB)
+--   3. ORACLE DATABASE SCHEMA (Oracle 19c, 21c, 23ai, Oracle Cloud ATP)
+-- =====================================================================================
+
+
+-- =====================================================================================
+-- 1. POSTGRESQL DDL (Copy and execute for PostgreSQL / Neon)
+-- =====================================================================================
+
+-- 1.1 Users (Owner account)
+CREATE TABLE IF NOT EXISTS users (
+    id             BIGSERIAL PRIMARY KEY,
+    email          VARCHAR(150) UNIQUE NOT NULL,
+    password_hash  VARCHAR(255) NOT NULL,
+    full_name      VARCHAR(100) NOT NULL,
+    monthly_budget NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (monthly_budget >= 0),
+    created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- 1.2 Expenses (Daily and monthly tracking)
+CREATE TABLE IF NOT EXISTS expenses (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount       NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    category     VARCHAR(50) NOT NULL, -- FOOD, TRAVEL, BILLS, SHOPPING, HEALTH, OTHER
+    payment_mode VARCHAR(30) NOT NULL, -- UPI, CASH, CARD, NETBANKING
+    note         VARCHAR(255),
+    spent_date   DATE NOT NULL,
+    created_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_expenses_user_date ON expenses(user_id, spent_date DESC);
+CREATE INDEX IF NOT EXISTS idx_expenses_user_cat  ON expenses(user_id, category, spent_date DESC);
+
+-- 1.3 Daily Activity Log ("What I Did Today")
+CREATE TABLE IF NOT EXISTS daily_logs (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    log_date   DATE NOT NULL,
+    tag        VARCHAR(40) NOT NULL, -- WORK, LEARNING, HEALTH, PERSONAL
+    summary    TEXT NOT NULL,
+    time_slot  VARCHAR(20),          -- MORNING, AFTERNOON, EVENING
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_daily_logs_user_date ON daily_logs(user_id, log_date DESC);
+
+-- 1.4 Daily Minimal Targets (Master definitions)
+CREATE TABLE IF NOT EXISTS daily_targets (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title        VARCHAR(120) NOT NULL,
+    category     VARCHAR(40),
+    frequency    VARCHAR(20) NOT NULL DEFAULT 'DAILY', -- DAILY, SPECIFIC_DAYS, ONCE
+    days_of_week VARCHAR(100) DEFAULT 'MON,TUE,WED,THU,FRI,SAT,SUN',
+    target_date  DATE,
+    is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order   INT NOT NULL DEFAULT 0,
+    created_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_daily_targets_active ON daily_targets(user_id, is_active);
+
+-- 1.5 Target Completions (Daily check-offs)
+CREATE TABLE IF NOT EXISTS target_completions (
+    id             BIGSERIAL PRIMARY KEY,
+    target_id      BIGINT NOT NULL REFERENCES daily_targets(id) ON DELETE CASCADE,
+    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    completed_date DATE NOT NULL,
+    is_completed   BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_target_day UNIQUE (target_id, completed_date)
+);
+CREATE INDEX IF NOT EXISTS idx_target_comp_user_date ON target_completions(user_id, completed_date DESC);
+
+-- 1.6 Weekly Reading & Tech Learning Items
+CREATE TABLE IF NOT EXISTS weekly_learning_items (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week_start_date DATE NOT NULL,        -- ISO Monday (YYYY-MM-DD)
+    title           VARCHAR(180) NOT NULL,
+    item_type       VARCHAR(20) NOT NULL, -- BOOK, TECH, COURSE, ARTICLE
+    unit_label      VARCHAR(30) NOT NULL, -- pages, chapters, modules, hours
+    target_units    INT NOT NULL CHECK (target_units > 0),
+    completed_units INT NOT NULL DEFAULT 0 CHECK (completed_units >= 0),
+    status          VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS', -- PLANNED, IN_PROGRESS, DONE
+    notes           TEXT,
+    updated_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_learning_user_week ON weekly_learning_items(user_id, week_start_date DESC);
+
+
+
+-- =====================================================================================
+-- 2. MYSQL DDL (Copy and execute for MySQL / MariaDB)
+-- =====================================================================================
+
+-- 2.1 Users (Owner account)
+CREATE TABLE IF NOT EXISTS users (
+    id             BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    email          VARCHAR(150) NOT NULL UNIQUE,
+    password_hash  VARCHAR(255) NOT NULL,
+    full_name      VARCHAR(100) NOT NULL,
+    monthly_budget DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (monthly_budget >= 0),
+    created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2.2 Expenses (Daily and monthly tracking)
+CREATE TABLE IF NOT EXISTS expenses (
+    id           BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id      BIGINT NOT NULL,
+    amount       DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+    category     VARCHAR(50) NOT NULL,
+    payment_mode VARCHAR(30) NOT NULL,
+    note         VARCHAR(255),
+    spent_date   DATE NOT NULL,
+    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_expenses_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_expenses_user_date (user_id, spent_date DESC),
+    INDEX idx_expenses_user_cat  (user_id, category, spent_date DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2.3 Daily Activity Log ("What I Did Today")
+CREATE TABLE IF NOT EXISTS daily_logs (
+    id         BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id    BIGINT NOT NULL,
+    log_date   DATE NOT NULL,
+    tag        VARCHAR(40) NOT NULL,
+    summary    TEXT NOT NULL,
+    time_slot  VARCHAR(20),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_daily_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_daily_logs_user_date (user_id, log_date DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2.4 Daily Minimal Targets (Master definitions)
+CREATE TABLE IF NOT EXISTS daily_targets (
+    id           BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id      BIGINT NOT NULL,
+    title        VARCHAR(120) NOT NULL,
+    category     VARCHAR(40),
+    frequency    VARCHAR(20) NOT NULL DEFAULT 'DAILY',
+    days_of_week VARCHAR(100) DEFAULT 'MON,TUE,WED,THU,FRI,SAT,SUN',
+    target_date  DATE,
+    is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order   INT NOT NULL DEFAULT 0,
+    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_daily_targets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_daily_targets_active (user_id, is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2.5 Target Completions (Daily check-offs)
+CREATE TABLE IF NOT EXISTS target_completions (
+    id             BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    target_id      BIGINT NOT NULL,
+    user_id        BIGINT NOT NULL,
+    completed_date DATE NOT NULL,
+    is_completed   BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_target_day UNIQUE (target_id, completed_date),
+    CONSTRAINT fk_target_comp_target FOREIGN KEY (target_id) REFERENCES daily_targets(id) ON DELETE CASCADE,
+    CONSTRAINT fk_target_comp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_target_comp_user_date (user_id, completed_date DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2.6 Weekly Reading & Tech Learning Items
+CREATE TABLE IF NOT EXISTS weekly_learning_items (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id         BIGINT NOT NULL,
+    week_start_date DATE NOT NULL,
+    title           VARCHAR(180) NOT NULL,
+    item_type       VARCHAR(20) NOT NULL,
+    unit_label      VARCHAR(30) NOT NULL,
+    target_units    INT NOT NULL CHECK (target_units > 0),
+    completed_units INT NOT NULL DEFAULT 0 CHECK (completed_units >= 0),
+    status          VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS',
+    notes           TEXT,
+    updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_learning_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_learning_user_week (user_id, week_start_date DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- =====================================================================================
+-- 3. ORACLE DATABASE DDL (Copy and execute for Oracle 19c / 21c / 23ai)
+-- =====================================================================================
+
+-- 3.1 Users (Owner account)
+CREATE TABLE users (
+    id             NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    email          VARCHAR2(150) NOT NULL UNIQUE,
+    password_hash  VARCHAR2(255) NOT NULL,
+    full_name      VARCHAR2(100) NOT NULL,
+    monthly_budget NUMBER(10,2) DEFAULT 0.00 NOT NULL CHECK (monthly_budget >= 0),
+    created_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+
+-- 3.2 Expenses (Daily and monthly tracking)
+CREATE TABLE expenses (
+    id           NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id      NUMBER(19) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount       NUMBER(10,2) NOT NULL CHECK (amount > 0),
+    category     VARCHAR2(50) NOT NULL,
+    payment_mode VARCHAR2(30) NOT NULL,
+    note         VARCHAR2(255),
+    spent_date   DATE NOT NULL,
+    created_at   TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+CREATE INDEX idx_expenses_user_date ON expenses(user_id, spent_date);
+CREATE INDEX idx_expenses_user_cat  ON expenses(user_id, category, spent_date);
+
+-- 3.3 Daily Activity Log ("What I Did Today")
+CREATE TABLE daily_logs (
+    id         NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id    NUMBER(19) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    log_date   DATE NOT NULL,
+    tag        VARCHAR2(40) NOT NULL,
+    summary    CLOB NOT NULL,
+    time_slot  VARCHAR2(20),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+CREATE INDEX idx_daily_logs_user_date ON daily_logs(user_id, log_date);
+
+-- 3.4 Daily Minimal Targets (Master definitions)
+CREATE TABLE daily_targets (
+    id           NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id      NUMBER(19) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title        VARCHAR2(120) NOT NULL,
+    category     VARCHAR2(40),
+    frequency    VARCHAR2(20) DEFAULT 'DAILY' NOT NULL,
+    days_of_week VARCHAR2(100) DEFAULT 'MON,TUE,WED,THU,FRI,SAT,SUN',
+    target_date  DATE,
+    is_active    NUMBER(1) DEFAULT 1 NOT NULL CHECK (is_active IN (0, 1)),
+    sort_order   NUMBER(10) DEFAULT 0 NOT NULL,
+    created_at   TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+CREATE INDEX idx_daily_targets_active ON daily_targets(user_id, is_active);
+
+-- 3.5 Target Completions (Daily check-offs)
+CREATE TABLE target_completions (
+    id             NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    target_id      NUMBER(19) NOT NULL REFERENCES daily_targets(id) ON DELETE CASCADE,
+    user_id        NUMBER(19) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    completed_date DATE NOT NULL,
+    is_completed   NUMBER(1) DEFAULT 1 NOT NULL CHECK (is_completed IN (0, 1)),
+    updated_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+    CONSTRAINT uq_target_day UNIQUE (target_id, completed_date)
+);
+CREATE INDEX idx_target_comp_user_date ON target_completions(user_id, completed_date);
+
+-- 3.6 Weekly Learning Items (Books & technical studies)
+CREATE TABLE weekly_learning_items (
+    id              NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id         NUMBER(19) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week_start_date DATE NOT NULL,
+    title           VARCHAR2(180) NOT NULL,
+    item_type       VARCHAR2(20) NOT NULL,
+    unit_label      VARCHAR2(30) NOT NULL,
+    target_units    NUMBER(10) NOT NULL CHECK (target_units > 0),
+    completed_units NUMBER(10) DEFAULT 0 NOT NULL CHECK (completed_units >= 0),
+    status          VARCHAR2(20) DEFAULT 'IN_PROGRESS' NOT NULL,
+    notes           CLOB,
+    updated_at      TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+CREATE INDEX idx_learning_user_week ON weekly_learning_items(user_id, week_start_date);
