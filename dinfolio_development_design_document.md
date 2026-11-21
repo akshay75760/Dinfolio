@@ -247,6 +247,17 @@ With Phase 1 live in production, Phase 2 focuses on communication, social authen
 * **The "Dinfolio Daily Score" (0–100)**: Composite index evaluating habit completion, budget discipline, activity logging, and learning progress.
 * **Full Data Ownership Backup**: 1-click full database JSON export and JSON restore utility.
 
+### 5. Enhanced Security, 24-Hour Sessions & Field-Level Encryption
+* **24-Hour Session Lifetime**:
+  * Set JWT token expiration strictly to **24 hours** (`app.jwt-expiration-hours=24`), giving users an effortless single-login check-in window per day.
+  * Graceful session expiration handling: auto-redirects to login with a session expired prompt when token elapses.
+* **Encrypted Username & Credentials at Rest**:
+  * Passwords secured via strong salted one-way hashing (BCrypt/Argon2).
+  * Usernames and sensitive personal identifiers stored in encrypted format at rest in the database using AES-256 (GCM mode) via JPA Attribute Converters (`@Convert(converter = EncryptedStringConverter.class)`).
+* **Environment-Injected Master Encryption Key (`APP_ENCRYPTION_KEY`)**:
+  * Master AES encryption secret supplied purely via environment variables in Render/production.
+  * Ensures raw database dumps and SQL backups remain completely unreadable without the runtime environment encryption key.
+
 ---
 
 ## 9. Production Deployment Runbook
