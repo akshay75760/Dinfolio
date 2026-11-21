@@ -258,6 +258,25 @@ With Phase 1 live in production, Phase 2 focuses on communication, social authen
   * Master AES encryption secret supplied purely via environment variables in Render/production.
   * Ensures raw database dumps and SQL backups remain completely unreadable without the runtime environment encryption key.
 
+### 6. Private Repository & Pre-Built Fat JAR Deployment Strategy
+* **Private Repository Migration**:
+  * Transition GitHub repository to **Private** to ensure source code, database architectures, and API endpoints remain strictly private.
+  * Re-authorize Render and Vercel GitHub apps for seamless private repo continuous deployment.
+* **Pre-Built Fat JAR Dockerfile Deployment**:
+  * Skip containerized Maven compilation inside Render's 512MB RAM free-tier container to eliminate build times and prevent compilation memory pressure.
+  * Package the fat JAR locally or via CI/release (`./mvnw clean package -DskipTests` -> 76.6 MB standalone fat JAR).
+  * Ultra-lean, single-stage Dockerfile directly running the pre-built JAR with externalized `application.properties`:
+    ```dockerfile
+    FROM eclipse-temurin:21-jre-alpine
+    WORKDIR /app
+    COPY dinfolio-api/target/dinfolio-api-0.0.1-SNAPSHOT.jar app.jar
+    COPY dinfolio-api/src/main/resources/application.properties /app/application.properties
+    ENV PORT=8080
+    EXPOSE 8080
+    ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar", "--spring.config.additional-location=file:/app/application.properties"]
+    ```
+  * **Key Advantages**: Deployment finishes in under 10 seconds (vs 3–4 minutes for Maven builds) and consumes zero compilation CPU/RAM on Render.
+
 ---
 
 ## 9. Production Deployment Runbook
