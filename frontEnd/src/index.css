@@ -3,92 +3,123 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =========================================================================
-   LIGHT THEME (When .dark is absent)
-   Distinct light-gray background + ultra-readable, bold, dark typography
+   SOFT DAYLIGHT AURORA (When .dark is absent)
+   Soft, desaturated blue-gray canvas (#D9DEE7) + pale blue-gray panels (#EFF1F5) +
+   muted hairline borders (#CCD3DE) + near-black (#111317) active controls
    ========================================================================= */
 :root, html:not(.dark) {
   color-scheme: light;
-  --color-slate-950: #f1f5f9; /* Distinct pleasant light-gray page background */
-  --color-slate-900: #ffffff; /* Crisp pure white for cards & containers */
-  --color-slate-800: #cbd5e1; /* Clearly visible, sharp borders */
-  --color-slate-700: #94a3b8; /* Stronger hover borders */
-  --color-slate-600: #64748b; /* Visible divider lines */
-  --color-slate-500: #334155; /* Dark, readable labels & dates */
-  --color-slate-400: #1e293b; /* Dark, legible secondary text */
-  --color-slate-300: #0f172a; /* Dark body text */
-  --color-slate-200: #020617; /* High-contrast section headings */
-  --color-slate-100: #000000; /* Deep pitch-black bold titles & metrics */
+  --df-page-bg: #d9dee7;
+  --df-page-bg-top: #dfe3eb;
+  --df-page-bg-bottom: #cbd4df;
+  --df-surface: #eff1f5;
+  --df-surface-alt: #e8ebf0;
+  --df-surface-hover: #dfe4eb;
+  --df-surface-inset: #e3e7ed;
+  --df-text: #15191e;
+  --df-text-secondary: #4f5b6a;
+  --df-text-muted: #637083;
+  --df-border: #ccd3de;
+  --df-border-strong: #b6c0cd;
+  --df-black: #111317;
+  --df-black-hover: #282d34;
+  --df-on-black: #ffffff;
+  --df-brand: #008f7b;
+  --df-brand-light: #d5e9e4;
+  --df-focus: #245c73;
+  --df-orbit-line: #afbbc8;
+  --df-orbit-dot: #7b9a9c;
+  --df-shadow: 0 12px 32px rgba(37, 46, 62, 0.10);
+
+  /* Tailwind semantic color mappings for light mode */
+  --color-slate-950: #d9dee7; /* Shared canvas */
+  --color-slate-900: #eff1f5; /* Panel & card surfaces */
+  --color-slate-800: #ccd3de; /* Borders */
+  --color-slate-700: #b6c0cd; /* Strong borders / dividers */
+  --color-slate-600: #8c99a8; /* Muted lines */
+  --color-slate-500: #637083; /* Labels & meta */
+  --color-slate-400: #4f5b6a; /* Descriptions & secondary text */
+  --color-slate-300: #2e3844; /* Dark body text */
+  --color-slate-200: #1a2028; /* Section titles */
+  --color-slate-100: #15191e; /* Deep primary headings */
 }
 
-/* Base body styles in Light Mode */
+/* Base body styles in Soft Light Mode */
 html:not(.dark) body {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--df-page-bg);
+  background-image: linear-gradient(
+    160deg,
+    var(--df-page-bg-top) 0%,
+    var(--df-page-bg) 55%,
+    var(--df-page-bg-bottom) 100%
+  );
+  background-attachment: fixed;
+  color: var(--df-text);
   font-weight: 500;
 }
 
-/* Card elevation & crisp shadow in Light Mode */
+/* Card elevation & soft shadow in Light Mode */
 html:not(.dark) .bg-slate-900,
 html:not(.dark) .bg-slate-900\/80,
 html:not(.dark) .bg-slate-900\/60 {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+  background-color: #eff1f5 !important;
+  border-color: #ccd3de !important;
+  box-shadow: 0 4px 18px rgba(37, 46, 62, 0.045);
 }
 
-/* Sub-containers & checklist items inside cards */
+/* Inset containers & checklist rows inside cards */
 html:not(.dark) .bg-slate-950 {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
+  background-color: #e3e7ed !important;
+  border-color: #ccd3de !important;
 }
 
-/* High-contrast bold typography rules for Light Mode */
+/* High-contrast typography rules for Light Mode */
 html:not(.dark) h1,
 html:not(.dark) h2,
 html:not(.dark) h3,
 html:not(.dark) h4 {
-  color: #000000 !important;
+  color: #15191e !important;
   font-weight: 700 !important;
 }
 
 html:not(.dark) .text-slate-100,
 html:not(.dark) .text-slate-200 {
-  color: #000000 !important;
+  color: #15191e !important;
   font-weight: 700 !important;
 }
 
 html:not(.dark) .text-slate-300 {
-  color: #0f172a !important;
+  color: #2e3844 !important;
   font-weight: 600 !important;
 }
 
 html:not(.dark) .text-slate-400,
 html:not(.dark) .text-slate-500 {
-  color: #334155 !important;
-  font-weight: 600 !important;
+  color: #4f5b6a !important;
+  font-weight: 500 !important;
 }
 
-/* Form inputs in Light Mode */
+/* Form inputs in Soft Light Mode */
 html:not(.dark) input:not([type="checkbox"]):not([type="radio"]),
 html:not(.dark) select,
 html:not(.dark) textarea {
-  background-color: #ffffff !important;
-  border-color: #94a3b8 !important;
-  color: #000000 !important;
-  font-weight: 600 !important;
+  background-color: #e3e7ed !important;
+  border-color: #ccd3de !important;
+  color: #15191e !important;
+  font-weight: 500 !important;
 }
 
 html:not(.dark) input::placeholder,
 html:not(.dark) textarea::placeholder {
-  color: #64748b !important;
-  font-weight: 500 !important;
+  color: #637083 !important;
+  font-weight: 400 !important;
 }
 
 html:not(.dark) input:focus,
 html:not(.dark) select:focus,
 html:not(.dark) textarea:focus {
-  border-color: #0ea5e9 !important;
-  box-shadow: 0 0 0 1.5px #0ea5e9 !important;
+  border-color: #245c73 !important;
+  box-shadow: 0 0 0 2px rgba(36, 92, 115, 0.2) !important;
 }
 
 /* Ensure buttons with vibrant colored backgrounds have crisp contrast text */
@@ -143,3 +174,75 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-slate-500);
 }
+
+/* =========================================================================
+   Midnight Aurora & Orbital Animations
+   ========================================================================= */
+@keyframes aurora-drift {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.18;
+  }
+  50% {
+    transform: translate(18px, -14px) scale(1.06);
+    opacity: 0.28;
+  }
+}
+
+@keyframes aurora-drift-reverse {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate(-16px, 16px) scale(0.96);
+    opacity: 0.26;
+  }
+}
+
+@keyframes orbit-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes float-subtle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-aurora-drift {
+  animation: aurora-drift 26s ease-in-out infinite alternate;
+}
+
+.animate-aurora-drift-reverse {
+  animation: aurora-drift-reverse 32s ease-in-out infinite alternate;
+}
+
+.animate-orbit-node {
+  animation: orbit-pulse 6s ease-in-out infinite;
+}
+
+.animate-domain-float {
+  animation: float-subtle 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora-drift,
+  .animate-aurora-drift-reverse,
+  .animate-orbit-node,
+  .animate-domain-float {
+    animation: none !important;
+  }
+}
+
+

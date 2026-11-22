@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
 
 import Layout from './components/Layout';
+import ErrorBoundary from './components/ErrorBoundary';
 import LoginPage from './pages/LoginPage';
 import TodayDashboardPage from './pages/TodayDashboardPage';
 import ExpensesPage from './pages/ExpensesPage';
@@ -34,26 +35,28 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
+          <ErrorBoundary>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
 
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<TodayDashboardPage />} />
-              <Route path="expenses" element={<ExpensesPage />} />
-              <Route path="targets" element={<TargetsPage />} />
-              <Route path="learning" element={<LearningPage />} />
-              <Route path="charts" element={<ChartsPage />} />
-            </Route>
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Layout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<TodayDashboardPage />} />
+                <Route path="expenses" element={<ExpensesPage />} />
+                <Route path="targets" element={<TargetsPage />} />
+                <Route path="learning" element={<LearningPage />} />
+                <Route path="charts" element={<ChartsPage />} />
+              </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>

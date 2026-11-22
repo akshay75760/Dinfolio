@@ -9,6 +9,9 @@ import {
   X,
   Edit2,
   Check,
+  CreditCard,
+  Tag,
+  ArrowUpRight,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -110,35 +113,35 @@ export default function ExpensesPage() {
     },
   });
 
-  // Update Monthly Budget Mutation
+  // Update Budget Mutation
   const updateBudgetMutation = useMutation({
     mutationFn: async (budgetVal) => {
       return apiClient.patch('/api/v1/auth/budget', { monthlyBudget: budgetVal });
     },
     onSuccess: (res) => {
-      const user = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
-      user.monthlyBudget = res.data.monthlyBudget;
-      localStorage.setItem('dinfolio_user', JSON.stringify(user));
+      const stored = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
+      stored.monthlyBudget = res.data.monthlyBudget;
+      localStorage.setItem('dinfolio_user', JSON.stringify(stored));
       setIsBudgetModalOpen(false);
       setBudgetError('');
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      setBudgetError(err.response?.data?.detail || 'Failed to update budget limit');
+      setBudgetError(err.response?.data?.detail || 'Failed to update budget.');
     },
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmitExpense = (e) => {
     e.preventDefault();
     setFormError('');
-    if (!amount || parseFloat(amount) <= 0) {
-      setFormError('Please enter a valid amount greater than 0');
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      setFormError('Please enter a valid amount greater than 0.');
       return;
     }
-
     createMutation.mutate({
-      amount: parseFloat(amount),
+      amount: parsedAmount,
       category,
       paymentMode,
       note: note.trim(),
@@ -146,115 +149,184 @@ export default function ExpensesPage() {
     });
   };
 
-  const handleBudgetSubmit = (e) => {
+  const handleSaveBudget = (e) => {
     e.preventDefault();
-    setBudgetError('');
     const parsed = parseFloat(newBudget);
     if (isNaN(parsed) || parsed < 0) {
-      setBudgetError('Please enter a valid positive number for monthly budget');
+      setBudgetError('Please enter a valid non-negative amount');
       return;
     }
     updateBudgetMutation.mutate(parsed);
   };
 
-  const budgetPct = data?.budgetUsedPct || 0;
-  const budgetColor =
-    budgetPct >= 90
-      ? 'bg-rose-500'
-      : budgetPct >= 75
-      ? 'bg-amber-500'
-      : 'bg-emerald-500';
+  const expenses = Array.isArray(data?.items)
+    ? data.items
+    : Array.isArray(data?.expenses)
+    ? data.expenses
+    : [];
+  const monthTotal = Number(data?.monthTotal || 0);
+  const todayTotal = Number(data?.todayTotal || 0);
+  const user = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
+  const monthlyBudget = Number(data?.monthlyBudget || user.monthlyBudget || 0);
+  const budgetPct = Number(
+    data?.budgetUsedPct != null
+      ? data.budgetUsedPct
+      : monthlyBudget > 0
+      ? Math.min(Math.round((monthTotal / monthlyBudget) * 100), 100)
+      : 0
+  );
+  const isOverBudget = monthlyBudget > 0 && monthTotal > monthlyBudget;
 
   return (
     <div className="space-y-6">
-      {/* Top Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 p-5 rounded-2xl border border-slate-800">
+      {/* =========================================================================
+          1. UNIFIED HEADER WITH MONTH SELECTOR & ACTION
+          ========================================================================= */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
         <div>
-          <div className="flex items-center gap-2 text-emerald-400 mb-1">
-            <Wallet className="h-5 w-5" />
-            <h1 className="text-xl font-bold text-slate-100">Expenses Tracker</h1>
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+              <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+              Expenses Tracker
+            </h1>
           </div>
-          <p className="text-xs text-slate-400">
-            Log in 2–3 taps • Monitor monthly spending leaks
+          <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
+            Monitor cash outflows, category distribution, and monthly budget limits in IST.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Month Selector */}
+          <div className="relative">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
+            />
+          </div>
 
+          {/* Primary CTA: Emerald + Log Expense */}
           <button
+            type="button"
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 rounded-xl text-xs transition shadow-lg shadow-emerald-500/20"
+            className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
             <span>+ Log Expense</span>
           </button>
         </div>
       </div>
 
-      {/* Monthly Budget & Spending Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <p className="text-xs text-slate-400 font-medium">Today's Spend</p>
-          <p className="text-xl font-bold text-slate-100 mt-1">
-            ₹{data?.todayTotal ? Number(data.todayTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '0.00'}
+      {/* =========================================================================
+          2. THREE TOP KPI CARDS (Today, Month Total, Budget Progress)
+          ========================================================================= */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Card 1: Today's Spend */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
+          <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+            Today's Outflow (IST)
+          </p>
+          <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight">
+            ₹{todayTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          </p>
+          <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
+            Recorded for today ({todayIst})
           </p>
         </div>
 
-        <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <p className="text-xs text-slate-400 font-medium">Month's Total ({selectedMonth})</p>
-          <p className="text-xl font-bold text-slate-100 mt-1">
-            ₹{data?.monthTotal ? Number(data.monthTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '0.00'}
-          </p>
-        </div>
-
-        <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-center text-xs text-slate-400 mb-1">
-              <span>Budget Progress</span>
-              <span className="font-semibold text-slate-200">{budgetPct.toFixed(1)}%</span>
+        {/* Card 2: Month Total */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+                Month Total ({selectedMonth})
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight">
+                ₹{monthTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </p>
             </div>
-            <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden mt-1.5">
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#E3E7ED] dark:bg-slate-800 text-[#111923] dark:text-slate-300">
+              {expenses.length} entries
+            </span>
+          </div>
+          <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
+            Across selected category filter
+          </p>
+        </div>
+
+        {/* Card 3: Budget Progress */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+                Monthly Budget Health
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewBudget(monthlyBudget.toString());
+                  setIsBudgetModalOpen(true);
+                }}
+                className="text-[11px] font-semibold text-[#008F7B] dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Edit2 className="h-3 w-3" />
+                <span>{monthlyBudget > 0 ? 'Edit' : 'Set'}</span>
+              </button>
+            </div>
+
+            <div className="flex items-baseline justify-between mb-1.5">
+              <span className="text-lg font-black text-[#111923] dark:text-white">
+                ₹{monthTotal.toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+                / ₹{monthlyBudget.toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            {/* Accessible Progress Bar */}
+            <div className="w-full bg-[#E3E7ED] dark:bg-slate-800 h-2.5 rounded-full overflow-hidden mb-1.5">
               <div
-                className={`h-full transition-all duration-500 ${budgetColor}`}
+                className={`h-full transition-all duration-300 ${
+                  isOverBudget
+                    ? 'bg-rose-500'
+                    : budgetPct > 80
+                    ? 'bg-amber-500'
+                    : 'bg-[#00B98B]'
+                }`}
                 style={{ width: `${Math.min(budgetPct, 100)}%` }}
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 pt-1 border-t border-slate-800/80">
-            <span>
-              Cap: ₹{data?.monthlyBudget ? Number(data.monthlyBudget).toLocaleString('en-IN') : '0'}
-            </span>
-            <button
-              onClick={() => {
-                setNewBudget(data?.monthlyBudget ? String(data.monthlyBudget) : '0');
-                setIsBudgetModalOpen(true);
-              }}
-              className="text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1"
-            >
-              <Edit2 className="h-3 w-3" />
-              <span>Set Budget</span>
-            </button>
-          </div>
+          <p className="text-[11px] font-medium text-[#435269] dark:text-[#91A8BF]">
+            {monthlyBudget > 0
+              ? isOverBudget
+                ? `Exceeded budget by ₹${(monthTotal - monthlyBudget).toLocaleString('en-IN')}`
+                : `Remaining: ₹${(monthlyBudget - monthTotal).toLocaleString('en-IN')} (${100 - budgetPct}%)`
+              : 'Tap "Set" to configure your monthly budget.'}
+          </p>
         </div>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+      {/* =========================================================================
+          3. CATEGORY FILTER CHIPS
+          ========================================================================= */}
+      <div className="p-3.5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-2 overflow-x-auto">
+        <span className="text-xs font-bold text-[#435269] dark:text-[#91A8BF] pl-2 pr-1 shrink-0 flex items-center gap-1">
+          <Tag className="h-3.5 w-3.5" /> Category:
+        </span>
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
+            type="button"
             onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition cursor-pointer shrink-0 ${
               selectedCategory === cat
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800'
+                ? 'bg-[#CDEFE4] text-[#006C60] border border-[#00B98B]/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40 shadow-sm'
+                : 'bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-400 border border-[#CCD3DE] dark:border-slate-700 hover:text-[#111923]'
             }`}
           >
             {cat}
@@ -262,60 +334,75 @@ export default function ExpensesPage() {
         ))}
       </div>
 
-      {/* Expense Transaction List */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-200">
-            Transactions ({data?.items?.length || 0})
+      {/* =========================================================================
+          4. TRANSACTIONS LIST WITH DESIGNED EMPTY STATE
+          ========================================================================= */}
+      <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-base font-bold text-[#111923] dark:text-white">
+            Transactions History
           </h2>
-          <span className="text-xs text-slate-500">Sorted by newest</span>
+          <span className="text-xs text-[#435269] dark:text-[#91A8BF] font-medium">
+            Showing {expenses.length} records
+          </span>
         </div>
 
-        {isLoading ? (
-          <div className="p-8 text-center text-xs text-slate-500 animate-pulse">
-            Loading expenses...
-          </div>
-        ) : !data?.items?.length ? (
-          <div className="p-12 text-center text-xs text-slate-500">
-            No expenses found for this month and filter.
+        {expenses.length === 0 ? (
+          <div className="py-14 text-center border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center p-6">
+            <div className="w-12 h-12 rounded-2xl bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center mb-3">
+              <Wallet className="h-6 w-6 text-[#245D51] dark:text-emerald-400" />
+            </div>
+            <p className="text-sm font-bold text-[#111923] dark:text-white">
+              No expenses recorded for {selectedMonth}
+            </p>
+            <p className="text-xs text-[#5E6B7C] dark:text-[#91A8BF] mt-1 max-w-sm">
+              Keep your financial awareness razor-sharp. Log your first expenditure for this month in seconds.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="mt-4 bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs px-4 py-2 rounded-xl shadow-sm cursor-pointer"
+            >
+              + Log First Expense
+            </button>
           </div>
         ) : (
-          <div className="divide-y divide-slate-800/60">
-            {data.items.map((item) => (
+          <div className="divide-y divide-[#CCD3DE]/70 dark:divide-slate-800/80">
+            {expenses.map((item) => (
               <div
                 key={item.id}
-                className="p-3.5 sm:p-4 flex items-center justify-between hover:bg-slate-800/30 transition"
+                className="py-3.5 flex items-center justify-between hover:bg-[#E8EBF0]/50 dark:hover:bg-slate-800/40 px-2 rounded-xl transition-colors"
               >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-300 font-bold text-xs">
-                    {item.category.substring(0, 2)}
+                <div className="flex items-center gap-3.5 overflow-hidden">
+                  <div className="w-9 h-9 rounded-xl bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                    <CreditCard className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
                   </div>
-                  <div>
+                  <div className="overflow-hidden">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-slate-200">
+                      <span className="text-xs font-bold text-[#111923] dark:text-white truncate">
                         {item.note || item.category}
-                      </p>
-                      <span className="text-[10px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 border border-slate-700">
-                        {item.paymentMode}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-300 shrink-0">
+                        {item.category}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3 inline" />
-                      {item.spentDate} • {item.category}
+                    <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-0.5 font-medium">
+                      {item.spentDate} • via {item.paymentMode || 'UPI'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-bold text-slate-100">
-                    ₹{Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <div className="flex items-center gap-4 shrink-0">
+                  <span className="text-sm font-black text-[#111923] dark:text-white tracking-tight">
+                    ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                   <button
+                    type="button"
                     onClick={() => deleteMutation.mutate(item.id)}
-                    title="Delete expense"
-                    className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                    className="p-1.5 text-[#637083] hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
+                    title="Delete entry"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -324,30 +411,42 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      {/* Quick-Add Expense Modal */}
+      {/* =========================================================================
+          LOG EXPENSE MODAL
+          ========================================================================= */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 sm:p-7 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-100">Log Quick Expense</h3>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+                  <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+                </div>
+                <h3 className="text-base font-bold text-[#111923] dark:text-white">
+                  Record New Expense
+                </h3>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-200 rounded-lg"
+                className="text-[#637083] hover:text-[#111923] p-1 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="mb-4 flex items-center gap-2 p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400">
+              <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmitExpense} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Amount (₹)</label>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Amount (₹) *
+                </label>
                 <input
                   type="number"
                   step="0.01"
@@ -355,23 +454,26 @@ export default function ExpensesPage() {
                   autoFocus
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g. 150.00"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-lg font-bold text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                  placeholder="e.g. 350.00"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-sm font-semibold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
                 />
               </div>
 
+              {/* Category Button Grid */}
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Category</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Category <span className="text-[#00B98B]">*</span>
+                </label>
+                <div className="grid grid-cols-3 gap-2">
                   {CATEGORIES.filter((c) => c !== 'ALL').map((c) => (
                     <button
                       key={c}
                       type="button"
                       onClick={() => setCategory(c)}
-                      className={`py-1.5 text-xs font-medium rounded-lg border transition ${
+                      className={`py-2 px-2 text-xs font-bold rounded-[11px] border transition cursor-pointer text-center ${
                         category === c
-                          ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-400'
-                          : 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800'
+                          ? 'bg-[#00B98B] text-[#071C17] border-[#00B98B] shadow-sm'
+                          : 'bg-[#E3E7ED] dark:bg-slate-950 text-[#435269] dark:text-slate-400 border-[#CCD3DE] dark:border-slate-800 hover:border-[#B6C0CD]'
                       }`}
                     >
                       {c}
@@ -380,112 +482,134 @@ export default function ExpensesPage() {
                 </div>
               </div>
 
+              {/* Payment Mode Button Grid */}
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Payment Mode</label>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {PAYMENT_MODES.map((mode) => (
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Payment Mode <span className="text-[#00B98B]">*</span>
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {PAYMENT_MODES.map((m) => (
                     <button
-                      key={mode}
+                      key={m}
                       type="button"
-                      onClick={() => setPaymentMode(mode)}
-                      className={`py-1.5 text-[11px] font-medium rounded-lg border transition ${
-                        paymentMode === mode
-                          ? 'bg-teal-500 text-slate-950 font-bold border-teal-400'
-                          : 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800'
+                      onClick={() => setPaymentMode(m)}
+                      className={`py-2 px-1 text-[11px] font-bold rounded-[11px] border transition cursor-pointer text-center ${
+                        paymentMode === m
+                          ? 'bg-[#111317] text-white dark:bg-teal-500 dark:text-slate-950 border-[#111317] dark:border-teal-400 shadow-sm'
+                          : 'bg-[#E3E7ED] dark:bg-slate-950 text-[#435269] dark:text-slate-400 border-[#CCD3DE] dark:border-slate-800 hover:border-[#B6C0CD]'
                       }`}
                     >
-                      {mode}
+                      {m}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Spent Date</label>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Spent Date (IST) *
+                </label>
                 <input
                   type="date"
                   required
                   value={spentDate}
                   onChange={(e) => setSpentDate(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-xs font-semibold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Note / Item (Optional)
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Note / Description
                 </label>
                 <input
                   type="text"
-                  maxLength={255}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Swiggy Lunch with team"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                  placeholder="e.g. Grocery restock at D-Mart"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="w-full mt-2 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-              >
-                {createMutation.isPending ? 'Saving...' : 'Save Expense (2 Taps)'}
-              </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-[#E8EBF0] dark:bg-slate-800 text-[#435269] dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
+                >
+                  {createMutation.isPending ? 'Saving...' : 'Save Expense'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Edit Monthly Budget Modal */}
+      {/* =========================================================================
+          BUDGET EDIT MODAL
+          ========================================================================= */}
       {isBudgetModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-100">Set Monthly Budget</h3>
+              <h3 className="text-base font-bold text-[#111923] dark:text-white">
+                Set Monthly Budget
+              </h3>
               <button
+                type="button"
                 onClick={() => setIsBudgetModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-200 rounded-lg"
+                className="text-[#637083] hover:text-[#111923] p-1"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {budgetError && (
-              <div className="mb-4 flex items-center gap-2 p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400">
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-1.5">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{budgetError}</span>
               </div>
             )}
 
-            <form onSubmit={handleBudgetSubmit} className="space-y-4">
+            <form onSubmit={handleSaveBudget} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Monthly Expense Limit (₹)
+                <label className="block text-xs font-semibold text-[#435269] dark:text-slate-300 mb-1.5">
+                  Monthly Budget Amount (₹)
                 </label>
                 <input
                   type="number"
-                  step="100"
-                  min="0"
+                  step="0.01"
                   required
-                  autoFocus
                   value={newBudget}
                   onChange={(e) => setNewBudget(e.target.value)}
                   placeholder="e.g. 25000"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-lg font-bold text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  We'll alert you with color changes at 80% and 90% utilization.
-                </p>
               </div>
 
-              <button
-                type="submit"
-                disabled={updateBudgetMutation.isPending}
-                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-              >
-                {updateBudgetMutation.isPending ? 'Updating...' : 'Save Monthly Budget'}
-              </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBudgetModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#E8EBF0] dark:bg-slate-800 text-[#435269] dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateBudgetMutation.isPending}
+                  className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm"
+                >
+                  Save Budget
+                </button>
+              </div>
             </form>
           </div>
         </div>

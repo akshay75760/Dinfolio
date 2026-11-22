@@ -17,6 +17,8 @@ import {
   Edit2,
   X,
   AlertCircle,
+  Sparkles,
+  Calendar,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -98,293 +100,445 @@ export default function TodayDashboardPage() {
       localStorage.setItem('dinfolio_user', JSON.stringify(stored));
       setIsBudgetModalOpen(false);
       setBudgetError('');
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'today'] });
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
     },
     onError: (err) => {
-      setBudgetError(err.response?.data?.detail || 'Failed to update monthly budget');
+      setBudgetError(err.response?.data?.detail || 'Failed to update budget.');
     },
   });
 
-  const handleLogSubmit = (e) => {
+  const handleCreateLog = (e) => {
     e.preventDefault();
     if (!logSummary.trim()) return;
-    createLogMutation.mutate({
-      tag: logTag,
-      summary: logSummary.trim(),
-    });
+    createLogMutation.mutate({ summary: logSummary.trim(), tag: logTag });
   };
 
-  const handleBudgetSubmit = (e) => {
+  const handleSaveBudget = (e) => {
     e.preventDefault();
-    setBudgetError('');
     const parsed = parseFloat(newBudget);
     if (isNaN(parsed) || parsed < 0) {
-      setBudgetError('Please enter a valid positive number for monthly budget');
+      setBudgetError('Please enter a valid non-negative amount');
       return;
     }
     updateBudgetMutation.mutate(parsed);
   };
 
+  // Safe Fallback Extraction according to TodayDashboardResponse structure
   const finance = data?.finance || {};
-  const targets = data?.targets || { items: [] };
-  const todayLogs = data?.todayLogs || [];
-  const weeklyLearning = data?.weeklyLearning || { items: [] };
-  const pulse = data?.pulse || {};
+  const todaySpend = Number(finance.todayTotal || 0);
+  const monthSpend = Number(finance.monthTotal || 0);
+  const monthlyBudget = Number(finance.monthlyBudget || user.monthlyBudget || 0);
+  const budgetPct = Number(
+    finance.budgetUsedPct != null
+      ? finance.budgetUsedPct
+      : monthlyBudget > 0
+      ? Math.min(Math.round((monthSpend / monthlyBudget) * 100), 100)
+      : 0
+  );
+  const isOverBudget = monthlyBudget > 0 && monthSpend > monthlyBudget;
 
-  const budgetPct = finance.budgetUsedPct || 0;
-  const budgetColor =
-    budgetPct >= 90
-      ? 'bg-rose-500'
-      : budgetPct >= 75
-      ? 'bg-amber-500'
-      : 'bg-emerald-500';
+  const targetSummary = data?.targets || {};
+  const targetItems = Array.isArray(targetSummary.items) ? targetSummary.items : [];
+  const completedTargetsCount =
+    targetSummary.completedCount != null
+      ? targetSummary.completedCount
+      : targetItems.filter((t) => t.completed).length;
+  const totalTargetsCount =
+    targetSummary.totalActiveCount != null
+      ? targetSummary.totalActiveCount
+      : targetItems.length;
+  const targetsPct =
+    targetSummary.completionPct != null
+      ? Math.round(targetSummary.completionPct)
+      : totalTargetsCount > 0
+      ? Math.round((completedTargetsCount / totalTargetsCount) * 100)
+      : 0;
+
+  const logs = Array.isArray(data?.todayLogs)
+    ? data.todayLogs
+    : Array.isArray(data?.logs)
+    ? data.logs
+    : [];
+
+  const weeklyLearning = data?.weeklyLearning || {};
+  const learningItems = Array.isArray(weeklyLearning.items) ? weeklyLearning.items : [];
+  const learningCoveragePct = Number(weeklyLearning.overallCoveragePct || 0);
+
+  const pulse = data?.pulse || {};
+  const currentStreak = pulse.currentTargetStreakDays || 0;
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-slate-900/80 p-5 rounded-2xl border border-slate-800">
+      {/* =========================================================================
+          1. UNIFIED PAGE HERO
+          ========================================================================= */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">
-            Welcome back, {user.fullName || 'Champion'} 👋
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="inline-flex h-2 w-2 rounded-full bg-[#00B98B] animate-pulse" />
+            <span className="text-xs font-bold uppercase tracking-wider text-[#008F7B] dark:text-emerald-400">
+              Personal Command Center
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+            Welcome back, {user.fullName ? user.fullName.split(' ')[0] : 'Tracker'}
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Today 5-in-1 Command Center • Complete your nightly 2-min review
+          <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] mt-1 font-medium">
+            Here is your unified 5-in-1 check-in for today. Record updates in 2–3 minutes.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <NavLink
             to="/expenses"
-            className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-md shadow-emerald-500/20"
+            className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>+ Expense</span>
+            <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
+            <span>+ Log Expense</span>
           </NavLink>
         </div>
       </div>
 
-      {/* Improvement Pulse Strip */}
-      {pulse.currentTargetStreakDays !== undefined && (
-        <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 px-4 py-2.5 rounded-xl text-xs">
-          <div className="flex items-center gap-2 text-slate-300">
-            <span className="flex items-center gap-1 font-semibold text-amber-400">
-              <Flame className="h-4 w-4" />
-              {pulse.currentTargetStreakDays} Day Streak
+      {/* =========================================================================
+          2. FOUR ALIGNED TOP KPI CARDS
+          ========================================================================= */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Today's Spend */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+              <Wallet className="h-5 w-5 text-[#245D51] dark:text-emerald-400" />
+            </div>
+            <span className="text-[11px] font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Month ₹{monthSpend.toLocaleString('en-IN')}
             </span>
-            <span className="text-slate-600">•</span>
-            <span className="text-slate-400 flex items-center gap-1">
-              {pulse.monthSpendDeltaVsLastMonth < 0 ? (
-                <>
-                  <TrendingDown className="h-3.5 w-3.5 text-emerald-400 inline" />
-                  <span className="text-emerald-400 font-medium">
-                    {Math.abs(pulse.monthSpendDeltaPct).toFixed(1)}% less spend
-                  </span>{' '}
-                  vs last month at this date
-                </>
-              ) : (
-                <>
-                  <TrendingUp className="h-3.5 w-3.5 text-amber-400 inline" />
-                  <span>
-                    ₹{Math.abs(pulse.monthSpendDeltaVsLastMonth || 0).toFixed(0)} delta vs last month
-                  </span>
-                </>
-              )}
-            </span>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Today's Expenses
+            </p>
+            <p className="text-2xl font-black text-[#111923] dark:text-white mt-0.5 tracking-tight tabular-nums">
+              ₹{todaySpend.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </p>
           </div>
         </div>
-      )}
 
-      {/* Grid of the 5 Domain Modules */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Module 1: Finance Strip */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition flex flex-col justify-between">
+        {/* KPI 2: Targets Done */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F0DFE6] dark:bg-purple-500/15 flex items-center justify-center">
+              <CheckSquare className="h-5 w-5 text-[#93445D] dark:text-purple-400" />
+            </div>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#111317] text-white text-xs">
+              {targetsPct}%
+            </span>
+          </div>
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-emerald-400">
-                <Wallet className="h-4 w-4" />
-                <h2 className="text-sm font-semibold text-slate-200">Finance & Budget</h2>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Daily Targets
+            </p>
+            <p className="text-2xl font-black text-[#111923] dark:text-white mt-0.5 tracking-tight tabular-nums">
+              {completedTargetsCount}{' '}
+              <span className="text-sm font-semibold text-[#435269] dark:text-slate-500">
+                / {totalTargetsCount} Done
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {/* KPI 3: Today's Activities */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#DAE7F0] dark:bg-sky-500/15 flex items-center justify-center">
+              <Clock className="h-5 w-5 text-[#2D5F84] dark:text-sky-400" />
+            </div>
+            <span className="text-[11px] font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Timeline
+            </span>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Logged Activities
+            </p>
+            <p className="text-2xl font-black text-[#111923] dark:text-white mt-0.5 tracking-tight tabular-nums">
+              {logs.length}{' '}
+              <span className="text-sm font-semibold text-[#435269] dark:text-slate-500">
+                entries
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {/* KPI 4: Weekly Learning */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F0E5D8] dark:bg-amber-500/15 flex items-center justify-center">
+              <BookOpen className="h-5 w-5 text-[#885D2E] dark:text-amber-400" />
+            </div>
+            <NavLink
+              to="/learning"
+              className="text-[11px] font-semibold text-[#008F7B] dark:text-emerald-400 hover:underline flex items-center"
+            >
+              Details <ArrowUpRight className="h-3 w-3" />
+            </NavLink>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Active Learning Goals
+            </p>
+            <p className="text-2xl font-black text-[#111923] dark:text-white mt-0.5 tracking-tight tabular-nums">
+              {learningItems.length}{' '}
+              <span className="text-sm font-semibold text-[#435269] dark:text-slate-500">
+                this week
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          3. TWO-COLUMN WORK AREA (Finance on Left, Targets on Right)
+          ========================================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* LEFT COLUMN: Finance & Budget Overview */}
+        <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+                  <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+                </div>
+                <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                  Monthly Budget & Spend
+                </h2>
               </div>
-              <NavLink
-                to="/expenses"
-                className="text-xs text-slate-400 hover:text-emerald-400 flex items-center gap-0.5"
+              <button
+                type="button"
+                onClick={() => {
+                  setNewBudget(monthlyBudget.toString());
+                  setIsBudgetModalOpen(true);
+                }}
+                className="text-xs font-semibold text-[#435269] dark:text-slate-400 hover:text-[#111923] dark:hover:text-white flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800 transition cursor-pointer"
               >
-                Details <ArrowUpRight className="h-3 w-3" />
-              </NavLink>
+                <Edit2 className="h-3 w-3" />
+                <span>Edit Budget</span>
+              </button>
             </div>
 
-            <div className="flex items-baseline justify-between mt-2">
+            {/* Spent vs Budget Values */}
+            <div className="flex items-baseline justify-between mb-2">
               <div>
-                <p className="text-xs text-slate-500">Today's Spend</p>
-                <p className="text-2xl font-bold text-slate-100 mt-0.5">
-                  ₹{Number(finance.todayTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </p>
+                <span className="text-xs text-[#435269] dark:text-[#91A8BF]">Spent this month:</span>
+                <span className="text-xl font-black text-[#111923] dark:text-white ml-2 tabular-nums">
+                  ₹{monthSpend.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
               </div>
               <div className="text-right">
-                <p className="text-xs text-slate-500">Month Total</p>
-                <p className="text-sm font-semibold text-slate-300 mt-0.5">
-                  ₹{Number(finance.monthTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </p>
+                <span className="text-xs text-[#435269] dark:text-[#91A8BF]">Budget:</span>
+                <span className="text-sm font-bold text-[#111923] dark:text-white ml-1.5 tabular-nums">
+                  ₹{monthlyBudget.toLocaleString('en-IN')}
+                </span>
               </div>
             </div>
-          </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-800/60">
-            <div className="flex justify-between items-center text-xs text-slate-400 mb-1">
-              <div className="flex items-center gap-1.5">
-                <span>Budget: ₹{Number(finance.monthlyBudget || 0).toLocaleString('en-IN')}</span>
-                <button
-                  onClick={() => {
-                    setNewBudget(finance.monthlyBudget ? String(finance.monthlyBudget) : '0');
-                    setIsBudgetModalOpen(true);
-                  }}
-                  className="text-emerald-400 hover:text-emerald-300 text-[10px] font-semibold flex items-center gap-0.5"
-                >
-                  <Edit2 className="h-2.5 w-2.5" /> Edit
-                </button>
-              </div>
-              <span className="font-semibold text-slate-200">{budgetPct.toFixed(1)}%</span>
-            </div>
-            <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+            {/* Progress Bar */}
+            <div className="w-full bg-[#E3E7ED] dark:bg-slate-800 h-3 rounded-full overflow-hidden mb-2">
               <div
-                className={`h-full transition-all duration-500 ${budgetColor}`}
+                className={`h-full transition-all duration-500 rounded-full ${
+                  isOverBudget
+                    ? 'bg-rose-500'
+                    : budgetPct > 80
+                    ? 'bg-amber-500'
+                    : 'bg-[#00B98B]'
+                }`}
                 style={{ width: `${Math.min(budgetPct, 100)}%` }}
               />
             </div>
+
+            <div className="flex items-center justify-between text-xs text-[#435269] dark:text-[#91A8BF] font-medium">
+              <span>{budgetPct}% utilized</span>
+              <span>
+                {monthlyBudget > 0
+                  ? isOverBudget
+                    ? `Over budget by ₹${(monthSpend - monthlyBudget).toLocaleString('en-IN')}`
+                    : `Remaining: ₹${(monthlyBudget - monthSpend).toLocaleString('en-IN')}`
+                  : 'Set a budget to track progress'}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-6 mt-6 border-t border-[#CCD3DE]/70 dark:border-slate-800/80 flex items-center justify-between">
+            <span className="text-xs text-[#435269] dark:text-[#91A8BF] font-medium">
+              Want detailed breakdown by category?
+            </span>
+            <NavLink
+              to="/expenses"
+              className="text-xs font-bold text-[#008F7B] dark:text-emerald-400 hover:underline flex items-center gap-1"
+            >
+              <span>View All Expenses</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </NavLink>
           </div>
         </div>
 
-        {/* Module 2: Daily Minimal Targets */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition flex flex-col justify-between">
+        {/* RIGHT COLUMN: Daily Minimal Targets */}
+        <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-teal-400">
-                <CheckSquare className="h-4 w-4" />
-                <h2 className="text-sm font-semibold text-slate-200">Daily Minimal Targets</h2>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#F0DFE6] dark:bg-purple-500/15 flex items-center justify-center">
+                  <CheckSquare className="h-4 w-4 text-[#93445D] dark:text-purple-400" />
+                </div>
+                <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                  Today's Non-Negotiable Habits
+                </h2>
               </div>
               <NavLink
                 to="/targets"
-                className="text-xs text-slate-400 hover:text-teal-400 flex items-center gap-0.5"
+                className="text-xs font-semibold text-[#435269] dark:text-slate-400 hover:text-[#111923] dark:hover:text-white flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800 transition"
               >
-                Manage <ArrowUpRight className="h-3 w-3" />
+                <span>Manage</span>
+                <ArrowUpRight className="h-3 w-3" />
               </NavLink>
             </div>
 
-            <div className="flex justify-between items-center mb-3">
-              <span className="text-xs text-slate-400">1-Tap Nightly Checklist</span>
-              <span className="text-xs font-semibold text-teal-400">
-                {targets.completedCount || 0} / {targets.totalActiveCount || 0} Done ({targets.completionPct || 0}%)
-              </span>
-            </div>
-
-            {isLoading ? (
-              <div className="py-4 text-center text-xs text-slate-500 animate-pulse">Loading habits...</div>
-            ) : !targets.items?.length ? (
-              <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                No habits scheduled for today. Visit Targets tab to manage commitments!
+            {/* Target List */}
+            {targetItems.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#5E6B7C] dark:text-slate-500 border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-xl">
+                No active targets configured for today.
               </div>
             ) : (
-              <div className="space-y-1.5">
-                {targets.items.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => toggleMutation.mutate(item.id)}
-                    className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition select-none text-xs ${
-                      item.completed
-                        ? 'bg-teal-500/10 border-teal-500/30 text-slate-300'
-                        : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-200'
+              <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                {targetItems.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => toggleMutation.mutate(t.id)}
+                    className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all text-left cursor-pointer ${
+                      t.completed
+                        ? 'bg-[#E3E7ED]/70 dark:bg-slate-800/60 border-[#CCD3DE] dark:border-slate-700 text-[#435269] dark:text-slate-400 line-through'
+                        : 'bg-[#F7F9FB] dark:bg-slate-950/80 border-[#CCD3DE] dark:border-slate-800 text-[#111923] dark:text-white hover:border-[#00B98B]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`h-4 w-4 rounded flex items-center justify-center border transition ${
-                          item.completed
-                            ? 'bg-teal-500 border-teal-400 text-slate-950'
-                            : 'border-slate-700 bg-slate-900'
+                        className={`h-5 w-5 rounded-md flex items-center justify-center border transition shrink-0 ${
+                          t.completed
+                            ? 'bg-[#00B98B] border-[#00B98B] text-white'
+                            : 'border-[#BCC8D4] dark:border-slate-600 bg-white dark:bg-slate-900'
                         }`}
                       >
-                        {item.completed && <Check className="h-3 w-3 stroke-[3]" />}
+                        {t.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                       </div>
-                      <span className={item.completed ? 'line-through text-slate-500' : ''}>
-                        {item.title}
-                      </span>
+                      <span className="text-sm font-semibold truncate">{t.title}</span>
                     </div>
-                  </div>
+
+                    {t.category && (
+                      <span className="text-[10px] font-semibold text-[#435269] dark:text-slate-400 bg-[#E3E7ED] dark:bg-slate-800 px-2 py-0.5 rounded border border-[#CCD3DE] dark:border-slate-700 shrink-0">
+                        {t.category}
+                      </span>
+                    )}
+                  </button>
                 ))}
               </div>
             )}
           </div>
-        </div>
 
-        {/* Module 3: Daily Activity Log ("What I Did Today") */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition flex flex-col justify-between">
+          <div className="pt-4 mt-4 border-t border-[#CCD3DE]/70 dark:border-slate-800/80 text-[11px] text-[#435269] dark:text-[#91A8BF] font-medium flex items-center justify-between">
+            <span>Tap any habit to immediately mark done or undone.</span>
+            <span className="font-bold text-[#111923] dark:text-white">
+              {completedTargetsCount} of {totalTargetsCount} completed
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          4. SECOND ROW: WHAT I DID TODAY + ACTIVE WEEKLY LEARNING
+          ========================================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* LEFT: Quick Activity Log ("What I Did Today") */}
+        <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-cyan-400">
-                <Clock className="h-4 w-4" />
-                <h2 className="text-sm font-semibold text-slate-200">What I Did Today</h2>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#DAE7F0] dark:bg-sky-500/15 flex items-center justify-center">
+                  <Clock className="h-4 w-4 text-[#2D5F84] dark:text-sky-400" />
+                </div>
+                <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                  What I Accomplished Today
+                </h2>
               </div>
-              <span className="text-xs text-slate-500">{todayLogs.length} entries</span>
+              <span className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+                {logs.length} logged
+              </span>
             </div>
 
-            {/* Inline Quick-Add Form */}
-            <form onSubmit={handleLogSubmit} className="mb-4 flex gap-1.5">
-              <select
-                value={logTag}
-                onChange={(e) => setLogTag(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-cyan-400 focus:outline-none"
-              >
-                {LOG_TAGS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
+            {/* Quick Add Form */}
+            <form onSubmit={handleCreateLog} className="space-y-3 mb-5">
+              <div className="flex gap-1.5 flex-wrap">
+                {LOG_TAGS.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setLogTag(tag)}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition cursor-pointer ${
+                      logTag === tag
+                        ? 'bg-[#111317] text-white border-[#111317]'
+                        : 'bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-400 border-[#CCD3DE] dark:border-slate-700 hover:text-[#111923]'
+                    }`}
+                  >
+                    {tag}
+                  </button>
                 ))}
-              </select>
+              </div>
 
-              <input
-                type="text"
-                required
-                value={logSummary}
-                onChange={(e) => setLogSummary(e.target.value)}
-                placeholder="What did you accomplish? (2s quick-add)"
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500"
-              />
-
-              <button
-                type="submit"
-                disabled={createLogMutation.isPending}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 p-2 rounded-xl transition shadow-md shadow-cyan-500/20 disabled:opacity-50"
-                title="Save log"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={logSummary}
+                  onChange={(e) => setLogSummary(e.target.value)}
+                  placeholder="e.g. Completed API refactor & Docker deploy"
+                  className="flex-1 bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#111923] dark:text-white placeholder-[#637083] dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#245C73] focus:border-[#245C73]"
+                />
+                <button
+                  type="submit"
+                  disabled={!logSummary.trim() || createLogMutation.isPending}
+                  className="bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>Log</span>
+                </button>
+              </div>
             </form>
 
-            {/* Accomplishment List */}
-            {!todayLogs.length ? (
-              <div className="py-4 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                No logs recorded today yet. Type what you did above!
+            {/* Recent Log Items */}
+            {logs.length === 0 ? (
+              <div className="py-7 text-center text-xs text-[#5E6B7C] dark:text-slate-500 border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-xl">
+                No entries logged yet today. Jot down what you accomplished!
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {todayLogs.map((log) => (
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {logs.map((log) => (
                   <div
                     key={log.id}
-                    className="p-2.5 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between text-xs"
+                    className="flex items-center justify-between p-3 rounded-xl bg-[#F7F9FB] dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800 text-xs"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-1.5 py-0.5 rounded font-semibold">
+                    <div className="flex items-center gap-2.5 overflow-hidden">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-300 shrink-0">
                         {log.tag}
                       </span>
-                      <span className="text-slate-200">{log.summary}</span>
+                      <span className="font-medium text-[#111923] dark:text-slate-200 truncate">
+                        {log.summary}
+                      </span>
                     </div>
-
                     <button
+                      type="button"
                       onClick={() => deleteLogMutation.mutate(log.id)}
-                      className="text-slate-600 hover:text-rose-400 p-1 transition"
-                      title="Delete log"
+                      className="text-[#637083] hover:text-rose-500 p-1 rounded transition cursor-pointer shrink-0"
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
@@ -393,113 +547,141 @@ export default function TodayDashboardPage() {
           </div>
         </div>
 
-        {/* Module 4: Weekly Learning Strip */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition flex flex-col justify-between">
+        {/* RIGHT: Active Weekly Learning */}
+        <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-indigo-400">
-                <BookOpen className="h-4 w-4" />
-                <h2 className="text-sm font-semibold text-slate-200">Active Weekly Learning</h2>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#F0E5D8] dark:bg-amber-500/15 flex items-center justify-center">
+                  <BookOpen className="h-4 w-4 text-[#885D2E] dark:text-amber-400" />
+                </div>
+                <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                  Active Weekly Learning
+                </h2>
               </div>
               <NavLink
                 to="/learning"
-                className="text-xs text-slate-400 hover:text-indigo-400 flex items-center gap-0.5"
+                className="text-xs font-semibold text-[#435269] dark:text-slate-400 hover:text-[#111923] dark:hover:text-white flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800 transition"
               >
-                All Goals <ArrowUpRight className="h-3 w-3" />
+                <span>View All</span>
+                <ArrowUpRight className="h-3 w-3" />
               </NavLink>
             </div>
 
-            <div className="flex justify-between items-center mb-3">
-              <span className="text-xs text-slate-400">Week of {weeklyLearning.weekStartDate}</span>
-              <span className="text-xs font-semibold text-indigo-400">
-                {weeklyLearning.overallCoveragePct || 0}% Coverage
-              </span>
-            </div>
-
-            {!weeklyLearning.items?.length ? (
-              <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                No active learning items for this week. Visit Learning tab to add reading/tech goals!
+            {learningItems.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#5E6B7C] dark:text-slate-500 border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-xl">
+                No active learning goals tracked this week.
               </div>
             ) : (
-              <div className="space-y-2">
-                {weeklyLearning.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <p className="font-medium text-slate-200">{item.title}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
-                        {item.completedUnits} / {item.targetUnits} {item.unitLabel} •{' '}
-                        <span className="text-indigo-400 font-semibold">{item.status}</span>
-                      </p>
-                    </div>
-
-                    <button
-                      onClick={() =>
-                        learningProgressMutation.mutate({ id: item.id, delta: 1 })
-                      }
-                      className="px-2.5 py-1 bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300 border border-indigo-500/40 rounded-lg text-xs font-bold transition flex items-center gap-1"
+              <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+                {learningItems.map((item) => {
+                  const pct =
+                    item.targetUnits > 0
+                      ? Math.min(Math.round((item.completedUnits / item.targetUnits) * 100), 100)
+                      : 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-[#F7F9FB] dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800"
                     >
-                      <Plus className="h-3 w-3" /> 1
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="overflow-hidden">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#F0E5D8] dark:bg-amber-500/20 text-[#885D2E] dark:text-amber-300 mr-2">
+                            {item.itemType}
+                          </span>
+                          <span className="text-xs sm:text-sm font-bold text-[#111923] dark:text-white">
+                            {item.title}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => learningProgressMutation.mutate({ id: item.id, delta: 1 })}
+                          className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] text-xs font-black px-2.5 py-1 rounded-lg shadow-sm transition active:scale-[0.97] cursor-pointer"
+                        >
+                          +1 {item.unitLabel}
+                        </button>
+                      </div>
+
+                      {/* Progress Bar */}
+                      <div className="w-full bg-[#E3E7ED] dark:bg-slate-800 h-2 rounded-full overflow-hidden mb-1">
+                        <div
+                          className="bg-[#00B98B] h-full transition-all duration-300 rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[11px] font-medium text-[#435269] dark:text-[#91A8BF]">
+                        <span>
+                          {item.completedUnits} / {item.targetUnits} {item.unitLabel}
+                        </span>
+                        <span className="font-bold text-[#111923] dark:text-white">{pct}%</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Edit Monthly Budget Modal */}
+      {/* =========================================================================
+          BUDGET EDIT MODAL
+          ========================================================================= */}
       {isBudgetModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-100">Set Monthly Budget</h3>
+              <h3 className="text-base font-bold text-[#111923] dark:text-white">
+                Set Monthly Budget
+              </h3>
               <button
+                type="button"
                 onClick={() => setIsBudgetModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-200 rounded-lg"
+                className="text-[#637083] hover:text-[#111923] p-1"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {budgetError && (
-              <div className="mb-4 flex items-center gap-2 p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400">
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-1.5">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{budgetError}</span>
               </div>
             )}
 
-            <form onSubmit={handleBudgetSubmit} className="space-y-4">
+            <form onSubmit={handleSaveBudget} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Monthly Expense Limit (₹)
+                <label className="block text-xs font-semibold text-[#435269] dark:text-slate-300 mb-1.5">
+                  Monthly Budget Amount (₹)
                 </label>
                 <input
                   type="number"
-                  step="100"
-                  min="0"
+                  step="0.01"
                   required
-                  autoFocus
                   value={newBudget}
                   onChange={(e) => setNewBudget(e.target.value)}
                   placeholder="e.g. 25000"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-lg font-bold text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  We'll alert you with color changes at 80% and 90% utilization.
-                </p>
               </div>
 
-              <button
-                type="submit"
-                disabled={updateBudgetMutation.isPending}
-                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-              >
-                {updateBudgetMutation.isPending ? 'Updating...' : 'Save Monthly Budget'}
-              </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBudgetModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#E8EBF0] dark:bg-slate-800 text-[#435269] dark:text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateBudgetMutation.isPending}
+                  className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
+                >
+                  Save Budget
+                </button>
+              </div>
             </form>
           </div>
         </div>
