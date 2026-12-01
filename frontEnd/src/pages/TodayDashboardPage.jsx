@@ -127,8 +127,9 @@ export default function TodayDashboardPage() {
   // Safe Fallback Extraction according to TodayDashboardResponse structure
   const finance = data?.finance || {};
   const todaySpend = Number(finance.todayTotal || 0);
+  const weekSpend = Number(finance.weekTotal || 0);
   const monthSpend = Number(finance.monthTotal || 0);
-  const monthlyBudget = Number(finance.monthlyBudget || user.monthlyBudget || 0);
+  const monthlyBudget = Number(finance.monthlyBudget ?? 0);
   const budgetPct = Number(
     finance.budgetUsedPct != null
       ? finance.budgetUsedPct
@@ -211,7 +212,7 @@ export default function TodayDashboardPage() {
               <Wallet className="h-5 w-5 text-[#245D51] dark:text-emerald-400" />
             </div>
             <span className="text-[11px] font-semibold text-[#435269] dark:text-[#91A8BF]">
-              Month ₹{monthSpend.toLocaleString('en-IN')}
+              Week ₹{weekSpend.toLocaleString('en-IN')} • Month ₹{monthSpend.toLocaleString('en-IN')}
             </span>
           </div>
           <div>

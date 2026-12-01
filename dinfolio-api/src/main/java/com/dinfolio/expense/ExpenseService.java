@@ -1,7 +1,5 @@
 package com.dinfolio.expense;
 
-import com.dinfolio.auth.User;
-import com.dinfolio.auth.UserRepository;
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.expense.dto.*;
 import org.springframework.stereotype.Service;
@@ -17,11 +15,11 @@ import java.util.List;
 public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
-    private final UserRepository userRepository;
+    private final MonthlyBudgetRepository monthlyBudgetRepository;
 
-    public ExpenseService(ExpenseRepository expenseRepository, UserRepository userRepository) {
+    public ExpenseService(ExpenseRepository expenseRepository, MonthlyBudgetRepository monthlyBudgetRepository) {
         this.expenseRepository = expenseRepository;
-        this.userRepository = userRepository;
+        this.monthlyBudgetRepository = monthlyBudgetRepository;
     }
 
     @Transactional
@@ -74,6 +72,8 @@ public class ExpenseService {
         LocalDate start = ym.atDay(1);
         LocalDate end = ym.atEndOfMonth();
         LocalDate today = DateUtil.todayIst();
+        LocalDate weekStart = DateUtil.currentWeekMonday();
+        LocalDate weekEnd = weekStart.plusDays(6);
 
         List<ExpenseDto> items = expenseRepository.findFilteredExpenses(userId, start, end, category, paymentMode)
                 .stream()
@@ -81,10 +81,12 @@ public class ExpenseService {
                 .toList();
 
         BigDecimal todayTotal = expenseRepository.sumAmountByDate(userId, today);
+        BigDecimal weekTotal = expenseRepository.sumAmountByDateRange(userId, weekStart, weekEnd);
         BigDecimal monthTotal = expenseRepository.sumAmountByDateRange(userId, start, end);
 
-        BigDecimal monthlyBudget = userRepository.findById(userId)
-                .map(User::getMonthlyBudget)
+        BigDecimal monthlyBudget = monthlyBudgetRepository
+                .findByUserIdAndBudgetMonth(userId, ym.toString())
+                .map(MonthlyBudget::getAmount)
                 .orElse(BigDecimal.ZERO);
 
         double budgetUsedPct = 0.0;
@@ -94,7 +96,7 @@ public class ExpenseService {
                     .doubleValue();
         }
 
-        return new ExpenseListResponse(todayTotal, monthTotal, monthlyBudget, budgetUsedPct, items);
+        return new ExpenseListResponse(todayTotal, weekTotal, monthTotal, monthlyBudget, budgetUsedPct, items);
     }
 
     public ExpenseDto toDto(Expense expense) {

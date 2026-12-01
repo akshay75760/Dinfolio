@@ -14,6 +14,7 @@ public record TodayDashboardResponse(
 ) {
     public record FinanceSummary(
             BigDecimal todayTotal,
+            BigDecimal weekTotal,
             BigDecimal monthTotal,
             BigDecimal monthlyBudget,
             double budgetUsedPct

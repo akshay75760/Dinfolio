@@ -1,11 +1,11 @@
 package com.dinfolio.dashboard;
 
-import com.dinfolio.auth.User;
-import com.dinfolio.auth.UserRepository;
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.dailylog.DailyLog;
 import com.dinfolio.dailylog.DailyLogRepository;
 import com.dinfolio.expense.ExpenseRepository;
+import com.dinfolio.expense.MonthlyBudget;
+import com.dinfolio.expense.MonthlyBudgetRepository;
 import com.dinfolio.learning.LearningService;
 import com.dinfolio.learning.dto.WeeklyLearningResponse;
 import com.dinfolio.target.TargetService;
@@ -23,23 +23,23 @@ import java.util.List;
 public class DashboardService {
 
     private final ExpenseRepository expenseRepository;
+    private final MonthlyBudgetRepository monthlyBudgetRepository;
     private final TargetService targetService;
     private final DailyLogRepository dailyLogRepository;
     private final LearningService learningService;
-    private final UserRepository userRepository;
 
     public DashboardService(
             ExpenseRepository expenseRepository,
+            MonthlyBudgetRepository monthlyBudgetRepository,
             TargetService targetService,
             DailyLogRepository dailyLogRepository,
-            LearningService learningService,
-            UserRepository userRepository
+            LearningService learningService
     ) {
         this.expenseRepository = expenseRepository;
+        this.monthlyBudgetRepository = monthlyBudgetRepository;
         this.targetService = targetService;
         this.dailyLogRepository = dailyLogRepository;
         this.learningService = learningService;
-        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -48,12 +48,16 @@ public class DashboardService {
         YearMonth currentYm = YearMonth.from(queryDate);
         LocalDate monthStart = currentYm.atDay(1);
         LocalDate monthEnd = currentYm.atEndOfMonth();
+        LocalDate weekMonday = DateUtil.toWeekMonday(queryDate);
+        LocalDate weekSunday = weekMonday.plusDays(6);
 
         // 1. Finance strip
         BigDecimal todayTotal = expenseRepository.sumAmountByDate(userId, queryDate);
+        BigDecimal weekTotal = expenseRepository.sumAmountByDateRange(userId, weekMonday, weekSunday);
         BigDecimal monthTotal = expenseRepository.sumAmountByDateRange(userId, monthStart, monthEnd);
-        BigDecimal monthlyBudget = userRepository.findById(userId)
-                .map(User::getMonthlyBudget)
+        BigDecimal monthlyBudget = monthlyBudgetRepository
+                .findByUserIdAndBudgetMonth(userId, currentYm.toString())
+                .map(MonthlyBudget::getAmount)
                 .orElse(BigDecimal.ZERO);
 
         double budgetUsedPct = 0.0;
@@ -65,6 +69,7 @@ public class DashboardService {
 
         TodayDashboardResponse.FinanceSummary financeSummary = new TodayDashboardResponse.FinanceSummary(
                 todayTotal,
+                weekTotal,
                 monthTotal,
                 monthlyBudget,
                 budgetUsedPct
@@ -95,7 +100,6 @@ public class DashboardService {
                 .toList();
 
         // 4. Weekly Learning Strip
-        LocalDate weekMonday = DateUtil.toWeekMonday(queryDate);
         WeeklyLearningResponse learningResp = learningService.getWeeklyItems(userId, weekMonday);
         List<TodayDashboardResponse.LearningItemDto> learningItems = learningResp.items().stream()
                 .map(item -> new TodayDashboardResponse.LearningItemDto(

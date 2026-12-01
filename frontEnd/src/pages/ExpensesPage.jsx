@@ -113,19 +113,20 @@ export default function ExpensesPage() {
     },
   });
 
-  // Update Budget Mutation
+  // Update Budget Mutation (scoped to selectedMonth)
   const updateBudgetMutation = useMutation({
     mutationFn: async (budgetVal) => {
-      return apiClient.patch('/api/v1/auth/budget', { monthlyBudget: budgetVal });
+      return apiClient.patch('/api/v1/auth/budget', {
+        monthlyBudget: budgetVal,
+        month: selectedMonth,
+      });
     },
-    onSuccess: (res) => {
-      const stored = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
-      stored.monthlyBudget = res.data.monthlyBudget;
-      localStorage.setItem('dinfolio_user', JSON.stringify(stored));
+    onSuccess: () => {
       setIsBudgetModalOpen(false);
       setBudgetError('');
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (err) => {
       setBudgetError(err.response?.data?.detail || 'Failed to update budget.');
@@ -165,9 +166,9 @@ export default function ExpensesPage() {
     ? data.expenses
     : [];
   const monthTotal = Number(data?.monthTotal || 0);
+  const weekTotal = Number(data?.weekTotal || 0);
   const todayTotal = Number(data?.todayTotal || 0);
-  const user = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
-  const monthlyBudget = Number(data?.monthlyBudget || user.monthlyBudget || 0);
+  const monthlyBudget = Number(data?.monthlyBudget ?? 0);
   const budgetPct = Number(
     data?.budgetUsedPct != null
       ? data.budgetUsedPct
@@ -221,15 +222,15 @@ export default function ExpensesPage() {
       </div>
 
       {/* =========================================================================
-          2. THREE TOP KPI CARDS (Today, Month Total, Budget Progress)
+          2. FOUR TOP KPI CARDS (Today, This Week, Month Total, Budget Progress)
           ========================================================================= */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Today's Spend */}
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
           <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
             Today's Outflow (IST)
           </p>
-          <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight">
+          <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
             ₹{todayTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
@@ -237,18 +238,31 @@ export default function ExpensesPage() {
           </p>
         </div>
 
-        {/* Card 2: Month Total */}
+        {/* Card 2: Weekly Spend */}
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
-          <div className="flex justify-between items-start">
-            <div>
+          <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+            This Week's Spend
+          </p>
+          <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
+            ₹{weekTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          </p>
+          <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
+            Current week (Mon–Sun IST)
+          </p>
+        </div>
+
+        {/* Card 3: Month Total */}
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
               <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
                 Month Total ({selectedMonth})
               </p>
-              <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight">
+              <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
                 ₹{monthTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </p>
             </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#E3E7ED] dark:bg-slate-800 text-[#111923] dark:text-slate-300">
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#E3E7ED] dark:bg-slate-800 text-[#111923] dark:text-slate-300 shrink-0">
               {expenses.length} entries
             </span>
           </div>
@@ -560,7 +574,7 @@ export default function ExpensesPage() {
           <div className="w-full max-w-sm rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-[#111923] dark:text-white">
-                Set Monthly Budget
+                Set Budget for {selectedMonth}
               </h3>
               <button
                 type="button"

@@ -1,6 +1,9 @@
 package com.dinfolio.auth;
 
 import com.dinfolio.auth.dto.*;
+import com.dinfolio.common.DateUtil;
+import com.dinfolio.expense.MonthlyBudget;
+import com.dinfolio.expense.MonthlyBudgetRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -8,21 +11,26 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.YearMonth;
+
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final MonthlyBudgetRepository monthlyBudgetRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final boolean allowSignup;
 
     public AuthService(
             UserRepository userRepository,
+            MonthlyBudgetRepository monthlyBudgetRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             @Value("${app.allow-signup:true}") boolean allowSignup
     ) {
         this.userRepository = userRepository;
+        this.monthlyBudgetRepository = monthlyBudgetRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.allowSignup = allowSignup;
@@ -69,9 +77,19 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        user.setMonthlyBudget(request.monthlyBudget());
-        user = userRepository.save(user);
-        return toDto(user);
+        String budgetMonth = DateUtil.parseYearMonth(request.month()).toString();
+        MonthlyBudget monthlyBudget = monthlyBudgetRepository
+                .findByUserIdAndBudgetMonth(userId, budgetMonth)
+                .orElseGet(() -> new MonthlyBudget(userId, budgetMonth, request.monthlyBudget()));
+        monthlyBudget.setAmount(request.monthlyBudget());
+        monthlyBudgetRepository.save(monthlyBudget);
+
+        return new UserDto(
+                user.getId(),
+                user.getEmail(),
+                user.getFullName(),
+                monthlyBudget.getAmount()
+        );
     }
 
     @Transactional(readOnly = true)

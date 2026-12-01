@@ -1,12 +1,12 @@
 package com.dinfolio.analytics;
 
 import com.dinfolio.analytics.dto.*;
-import com.dinfolio.auth.User;
-import com.dinfolio.auth.UserRepository;
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.expense.Category;
 import com.dinfolio.expense.Expense;
 import com.dinfolio.expense.ExpenseRepository;
+import com.dinfolio.expense.MonthlyBudget;
+import com.dinfolio.expense.MonthlyBudgetRepository;
 import com.dinfolio.learning.WeeklyLearningItem;
 import com.dinfolio.learning.WeeklyLearningItemRepository;
 import com.dinfolio.target.DailyTarget;
@@ -28,26 +28,26 @@ import java.util.*;
 public class AnalyticsService {
 
     private final ExpenseRepository expenseRepository;
+    private final MonthlyBudgetRepository monthlyBudgetRepository;
     private final DailyTargetRepository targetRepository;
     private final TargetCompletionRepository completionRepository;
     private final TargetService targetService;
     private final WeeklyLearningItemRepository learningRepository;
-    private final UserRepository userRepository;
 
     public AnalyticsService(
             ExpenseRepository expenseRepository,
+            MonthlyBudgetRepository monthlyBudgetRepository,
             DailyTargetRepository targetRepository,
             TargetCompletionRepository completionRepository,
             TargetService targetService,
-            WeeklyLearningItemRepository learningRepository,
-            UserRepository userRepository
+            WeeklyLearningItemRepository learningRepository
     ) {
         this.expenseRepository = expenseRepository;
+        this.monthlyBudgetRepository = monthlyBudgetRepository;
         this.targetRepository = targetRepository;
         this.completionRepository = completionRepository;
         this.targetService = targetService;
         this.learningRepository = learningRepository;
-        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -58,8 +58,9 @@ public class AnalyticsService {
 
         // 1. Month Totals & Budget
         BigDecimal monthTotal = expenseRepository.sumAmountByDateRange(userId, start, end);
-        BigDecimal monthlyBudget = userRepository.findById(userId)
-                .map(User::getMonthlyBudget)
+        BigDecimal monthlyBudget = monthlyBudgetRepository
+                .findByUserIdAndBudgetMonth(userId, ym.toString())
+                .map(MonthlyBudget::getAmount)
                 .orElse(BigDecimal.ZERO);
 
         double budgetUsedPct = 0.0;

@@ -95,6 +95,16 @@ CREATE TABLE IF NOT EXISTS weekly_learning_items (
 );
 CREATE INDEX IF NOT EXISTS idx_learning_user_week ON weekly_learning_items(user_id, week_start_date DESC);
 
+-- 1.7 Monthly Budgets (Per-month independent budget limits)
+CREATE TABLE IF NOT EXISTS monthly_budgets (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    budget_month VARCHAR(7) NOT NULL, -- YYYY-MM
+    amount       NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (amount >= 0),
+    updated_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_monthly_budget_user_month UNIQUE (user_id, budget_month)
+);
+
 
 
 -- =====================================================================================

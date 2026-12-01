@@ -5,6 +5,7 @@ import java.util.List;
 
 public record ExpenseListResponse(
         BigDecimal todayTotal,
+        BigDecimal weekTotal,
         BigDecimal monthTotal,
         BigDecimal monthlyBudget,
         double budgetUsedPct,
