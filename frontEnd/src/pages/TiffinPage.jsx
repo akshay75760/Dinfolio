@@ -71,6 +71,11 @@ export default function TiffinPage() {
               lunchTime: nextReceived
                 ? payload.time || day.lunchTime || nowTime
                 : null,
+              lunchNote: nextReceived
+                ? payload.note !== undefined
+                  ? payload.note
+                  : day.lunchNote
+                : null,
             };
           } else {
             const nextReceived =
@@ -80,6 +85,11 @@ export default function TiffinPage() {
               dinnerReceived: nextReceived,
               dinnerTime: nextReceived
                 ? payload.time || day.dinnerTime || nowTime
+                : null,
+              dinnerNote: nextReceived
+                ? payload.note !== undefined
+                  ? payload.note
+                  : day.dinnerNote
                 : null,
             };
           }
@@ -301,117 +311,177 @@ export default function TiffinPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
                     {/* LUNCH */}
                     <div
-                      className={`flex items-center justify-between gap-2 p-2.5 rounded-[12px] border transition ${
+                      className={`flex flex-col gap-2 p-2.5 rounded-[12px] border transition ${
                         day.lunchReceived
                           ? 'bg-[#DCEBE6] dark:bg-emerald-500/15 border-[#00B98B]/50 dark:border-emerald-500/40'
                           : 'bg-[#E3E7ED]/70 dark:bg-slate-950/70 border-[#CCD3DE] dark:border-slate-800'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleMutation.mutate({ date: day.date, mealType: 'LUNCH' })
-                        }
-                        className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
-                      >
-                        <div
-                          className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
-                            day.lunchReceived
-                              ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
-                              : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
-                          }`}
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleMutation.mutate({ date: day.date, mealType: 'LUNCH' })
+                          }
+                          className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
                         >
-                          {day.lunchReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <Sun className="h-3.5 w-3.5 text-[#885D2E] dark:text-amber-400" />
-                            <span className="text-xs font-bold text-[#111923] dark:text-white">
-                              Lunch
-                            </span>
+                          <div
+                            className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
+                              day.lunchReceived
+                                ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
+                                : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
+                            }`}
+                          >
+                            {day.lunchReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                           </div>
-                          <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
-                            {day.lunchReceived ? 'Received' : 'Tap to mark'}
-                          </p>
-                        </div>
-                      </button>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <Sun className="h-3.5 w-3.5 text-[#885D2E] dark:text-amber-400" />
+                              <span className="text-xs font-bold text-[#111923] dark:text-white">
+                                Lunch
+                              </span>
+                            </div>
+                            <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
+                              {day.lunchReceived ? 'Received' : 'Tap to mark'}
+                            </p>
+                          </div>
+                        </button>
+
+                        {day.lunchReceived && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
+                            <input
+                              type="time"
+                              value={day.lunchTime || ''}
+                              onChange={(e) =>
+                                toggleMutation.mutate({
+                                  date: day.date,
+                                  mealType: 'LUNCH',
+                                  received: true,
+                                  time: e.target.value,
+                                })
+                              }
+                              aria-label={`Lunch time for ${day.date}`}
+                              className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                            />
+                          </div>
+                        )}
+                      </div>
 
                       {day.lunchReceived && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
-                          <input
-                            type="time"
-                            value={day.lunchTime || ''}
-                            onChange={(e) =>
+                        <input
+                          key={`lunch-note-${day.date}-${day.lunchNote || ''}`}
+                          type="text"
+                          maxLength={150}
+                          defaultValue={day.lunchNote || ''}
+                          placeholder="Add a note about your meal (optional)"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (day.lunchNote || '')) {
                               toggleMutation.mutate({
                                 date: day.date,
                                 mealType: 'LUNCH',
                                 received: true,
-                                time: e.target.value,
-                              })
+                                note: val,
+                              });
                             }
-                            aria-label={`Lunch time for ${day.date}`}
-                            className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
-                          />
-                        </div>
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          aria-label={`Lunch note for ${day.date}`}
+                          className="w-full bg-white/80 dark:bg-slate-900/90 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-[#111923] dark:text-slate-200 placeholder-[#637083] dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                        />
                       )}
                     </div>
 
                     {/* DINNER */}
                     <div
-                      className={`flex items-center justify-between gap-2 p-2.5 rounded-[12px] border transition ${
+                      className={`flex flex-col gap-2 p-2.5 rounded-[12px] border transition ${
                         day.dinnerReceived
                           ? 'bg-[#DCEBE6] dark:bg-emerald-500/15 border-[#00B98B]/50 dark:border-emerald-500/40'
                           : 'bg-[#E3E7ED]/70 dark:bg-slate-950/70 border-[#CCD3DE] dark:border-slate-800'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleMutation.mutate({ date: day.date, mealType: 'DINNER' })
-                        }
-                        className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
-                      >
-                        <div
-                          className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
-                            day.dinnerReceived
-                              ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
-                              : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
-                          }`}
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleMutation.mutate({ date: day.date, mealType: 'DINNER' })
+                          }
+                          className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
                         >
-                          {day.dinnerReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <Moon className="h-3.5 w-3.5 text-[#2D5F84] dark:text-indigo-400" />
-                            <span className="text-xs font-bold text-[#111923] dark:text-white">
-                              Dinner
-                            </span>
+                          <div
+                            className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
+                              day.dinnerReceived
+                                ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
+                                : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
+                            }`}
+                          >
+                            {day.dinnerReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                           </div>
-                          <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
-                            {day.dinnerReceived ? 'Received' : 'Tap to mark'}
-                          </p>
-                        </div>
-                      </button>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <Moon className="h-3.5 w-3.5 text-[#2D5F84] dark:text-indigo-400" />
+                              <span className="text-xs font-bold text-[#111923] dark:text-white">
+                                Dinner
+                              </span>
+                            </div>
+                            <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
+                              {day.dinnerReceived ? 'Received' : 'Tap to mark'}
+                            </p>
+                          </div>
+                        </button>
+
+                        {day.dinnerReceived && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
+                            <input
+                              type="time"
+                              value={day.dinnerTime || ''}
+                              onChange={(e) =>
+                                toggleMutation.mutate({
+                                  date: day.date,
+                                  mealType: 'DINNER',
+                                  received: true,
+                                  time: e.target.value,
+                                })
+                              }
+                              aria-label={`Dinner time for ${day.date}`}
+                              className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                            />
+                          </div>
+                        )}
+                      </div>
 
                       {day.dinnerReceived && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
-                          <input
-                            type="time"
-                            value={day.dinnerTime || ''}
-                            onChange={(e) =>
+                        <input
+                          key={`dinner-note-${day.date}-${day.dinnerNote || ''}`}
+                          type="text"
+                          maxLength={150}
+                          defaultValue={day.dinnerNote || ''}
+                          placeholder="Add a note about your meal (optional)"
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (val !== (day.dinnerNote || '')) {
                               toggleMutation.mutate({
                                 date: day.date,
                                 mealType: 'DINNER',
                                 received: true,
-                                time: e.target.value,
-                              })
+                                note: val,
+                              });
                             }
-                            aria-label={`Dinner time for ${day.date}`}
-                            className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
-                          />
-                        </div>
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          aria-label={`Dinner note for ${day.date}`}
+                          className="w-full bg-white/80 dark:bg-slate-900/90 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-[#111923] dark:text-slate-200 placeholder-[#637083] dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                        />
                       )}
                     </div>
                   </div>

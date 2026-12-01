@@ -48,14 +48,16 @@ public class TiffinService {
             TiffinEntry entry = entryMap.get(d);
             boolean lunch = entry != null && entry.isLunchReceived();
             String lunchTime = entry != null ? entry.getLunchTime() : null;
+            String lunchNote = entry != null ? entry.getLunchNote() : null;
             boolean dinner = entry != null && entry.isDinnerReceived();
             String dinnerTime = entry != null ? entry.getDinnerTime() : null;
+            String dinnerNote = entry != null ? entry.getDinnerNote() : null;
 
             if (lunch) totalLunch++;
             if (dinner) totalDinner++;
             if (lunch || dinner) daysWithMeals++;
 
-            days.add(new TiffinDayDto(d, lunch, lunchTime, dinner, dinnerTime));
+            days.add(new TiffinDayDto(d, lunch, lunchTime, lunchNote, dinner, dinnerTime, dinnerNote));
         }
 
         return new MonthlyTiffinResponse(
@@ -89,8 +91,13 @@ public class TiffinService {
                         ? request.time().trim()
                         : (entry.getLunchTime() != null ? entry.getLunchTime() : nowIst);
                 entry.setLunchTime(timeVal);
+                if (request.note() != null) {
+                    String trimmed = request.note().trim();
+                    entry.setLunchNote(trimmed.isEmpty() ? null : trimmed);
+                }
             } else {
                 entry.setLunchTime(null);
+                entry.setLunchNote(null);
             }
         } else {
             boolean nextState = request.received() != null ? request.received() : !entry.isDinnerReceived();
@@ -100,8 +107,13 @@ public class TiffinService {
                         ? request.time().trim()
                         : (entry.getDinnerTime() != null ? entry.getDinnerTime() : nowIst);
                 entry.setDinnerTime(timeVal);
+                if (request.note() != null) {
+                    String trimmed = request.note().trim();
+                    entry.setDinnerNote(trimmed.isEmpty() ? null : trimmed);
+                }
             } else {
                 entry.setDinnerTime(null);
+                entry.setDinnerNote(null);
             }
         }
 
@@ -111,8 +123,10 @@ public class TiffinService {
                 entry.getEntryDate(),
                 entry.isLunchReceived(),
                 entry.getLunchTime(),
+                entry.getLunchNote(),
                 entry.isDinnerReceived(),
-                entry.getDinnerTime()
+                entry.getDinnerTime(),
+                entry.getDinnerNote()
         );
     }
 }

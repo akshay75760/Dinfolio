@@ -6,6 +6,8 @@ public record TiffinDayDto(
         LocalDate date,
         boolean lunchReceived,
         String lunchTime,
+        String lunchNote,
         boolean dinnerReceived,
-        String dinnerTime
+        String dinnerTime,
+        String dinnerNote
 ) {}

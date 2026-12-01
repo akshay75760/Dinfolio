@@ -1,3 +1,4 @@
+
 -- =====================================================================================
 -- DINFOLIO — ALL-IN-ONE MANUAL DATABASE SCHEMA SCRIPT
 -- =====================================================================================
@@ -103,6 +104,21 @@ CREATE TABLE IF NOT EXISTS monthly_budgets (
     amount       NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (amount >= 0),
     updated_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_monthly_budget_user_month UNIQUE (user_id, budget_month)
+);
+
+-- 1.8 Tiffin Entries (Monthly Lunch & Dinner tracking)
+CREATE TABLE IF NOT EXISTS tiffin_entries (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    entry_date      DATE NOT NULL,
+    lunch_received  BOOLEAN NOT NULL DEFAULT FALSE,
+    lunch_time      VARCHAR(10),
+    lunch_note      VARCHAR(150),
+    dinner_received BOOLEAN NOT NULL DEFAULT FALSE,
+    dinner_time     VARCHAR(10),
+    dinner_note     VARCHAR(150),
+    updated_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_tiffin_user_date UNIQUE (user_id, entry_date)
 );
 
 

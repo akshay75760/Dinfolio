@@ -27,11 +27,17 @@ public class TiffinEntry {
     @Column(name = "lunch_time", length = 10)
     private String lunchTime;
 
+    @Column(name = "lunch_note", length = 150)
+    private String lunchNote;
+
     @Column(name = "dinner_received", nullable = false)
     private boolean dinnerReceived = false;
 
     @Column(name = "dinner_time", length = 10)
     private String dinnerTime;
+
+    @Column(name = "dinner_note", length = 150)
+    private String dinnerNote;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
@@ -65,6 +71,12 @@ public class TiffinEntry {
         this.updatedAt = Instant.now();
     }
 
+    public String getLunchNote() { return lunchNote; }
+    public void setLunchNote(String lunchNote) {
+        this.lunchNote = lunchNote;
+        this.updatedAt = Instant.now();
+    }
+
     public boolean isDinnerReceived() { return dinnerReceived; }
     public void setDinnerReceived(boolean dinnerReceived) {
         this.dinnerReceived = dinnerReceived;
@@ -74,6 +86,12 @@ public class TiffinEntry {
     public String getDinnerTime() { return dinnerTime; }
     public void setDinnerTime(String dinnerTime) {
         this.dinnerTime = dinnerTime;
+        this.updatedAt = Instant.now();
+    }
+
+    public String getDinnerNote() { return dinnerNote; }
+    public void setDinnerNote(String dinnerNote) {
+        this.dinnerNote = dinnerNote;
         this.updatedAt = Instant.now();
     }
 

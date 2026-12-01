@@ -13,5 +13,7 @@ public record ToggleTiffinRequest(
 
         Boolean received,
 
-        String time
+        String time,
+
+        String note
 ) {}
