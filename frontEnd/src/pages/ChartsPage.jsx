@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { NavLink } from 'react-router-dom';
 import {
   TrendingUp,
   Download,
@@ -10,6 +11,7 @@ import {
   BarChart2,
   Grid,
   CheckCircle2,
+  UtensilsCrossed,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -131,6 +133,15 @@ export default function ChartsPage() {
             <Download className="h-4 w-4 shrink-0 text-white" />
             <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
           </button>
+
+          {/* Manage Tiffin Section Button */}
+          <NavLink
+            to="/tiffin"
+            className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
+          >
+            <UtensilsCrossed className="h-4 w-4 shrink-0 text-[#071C17]" />
+            <span>Manage Tiffin</span>
+          </NavLink>
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import ExpensesPage from './pages/ExpensesPage';
 import TargetsPage from './pages/TargetsPage';
 import LearningPage from './pages/LearningPage';
 import ChartsPage from './pages/ChartsPage';
+import TiffinPage from './pages/TiffinPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,6 +53,7 @@ export default function App() {
                 <Route path="targets" element={<TargetsPage />} />
                 <Route path="learning" element={<LearningPage />} />
                 <Route path="charts" element={<ChartsPage />} />
+                <Route path="tiffin" element={<TiffinPage />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

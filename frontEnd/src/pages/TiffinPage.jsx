@@ -1,0 +1,426 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { NavLink } from 'react-router-dom';
+import {
+  UtensilsCrossed,
+  ArrowLeft,
+  Sun,
+  Moon,
+  Check,
+  Clock,
+  CalendarDays,
+} from 'lucide-react';
+import apiClient from '../api/apiClient';
+
+export default function TiffinPage() {
+  const queryClient = useQueryClient();
+
+  const currentMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .substring(0, 7);
+
+  const todayIst = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['tiffin', selectedMonth],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/tiffin', {
+        params: { month: selectedMonth },
+      });
+      return res.data;
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: async (payload) => {
+      const res = await apiClient.put('/api/v1/tiffin/toggle', payload);
+      return res.data;
+    },
+    onMutate: async (payload) => {
+      await queryClient.cancelQueries({ queryKey: ['tiffin', selectedMonth] });
+      const prevData = queryClient.getQueryData(['tiffin', selectedMonth]);
+
+      if (prevData && Array.isArray(prevData.days)) {
+        const nowTime = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(new Date());
+
+        const updatedDays = prevData.days.map((day) => {
+          if (day.date !== payload.date) return day;
+
+          if (payload.mealType === 'LUNCH') {
+            const nextReceived =
+              payload.received !== undefined ? payload.received : !day.lunchReceived;
+            return {
+              ...day,
+              lunchReceived: nextReceived,
+              lunchTime: nextReceived
+                ? payload.time || day.lunchTime || nowTime
+                : null,
+            };
+          } else {
+            const nextReceived =
+              payload.received !== undefined ? payload.received : !day.dinnerReceived;
+            return {
+              ...day,
+              dinnerReceived: nextReceived,
+              dinnerTime: nextReceived
+                ? payload.time || day.dinnerTime || nowTime
+                : null,
+            };
+          }
+        });
+
+        const totalLunch = updatedDays.filter((d) => d.lunchReceived).length;
+        const totalDinner = updatedDays.filter((d) => d.dinnerReceived).length;
+        const daysWithMeals = updatedDays.filter(
+          (d) => d.lunchReceived || d.dinnerReceived
+        ).length;
+
+        queryClient.setQueryData(['tiffin', selectedMonth], {
+          ...prevData,
+          totalLunch,
+          totalDinner,
+          totalMeals: totalLunch + totalDinner,
+          daysWithMeals,
+          days: updatedDays,
+        });
+      }
+
+      return { prevData };
+    },
+    onError: (_err, _payload, context) => {
+      if (context?.prevData) {
+        queryClient.setQueryData(['tiffin', selectedMonth], context.prevData);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['tiffin', selectedMonth] });
+    },
+  });
+
+  const days = Array.isArray(data?.days) ? data.days : [];
+  const totalLunch = data?.totalLunch || 0;
+  const totalDinner = data?.totalDinner || 0;
+  const totalMeals = data?.totalMeals || 0;
+  const daysWithMeals = data?.daysWithMeals || 0;
+
+  const formatDayLabel = (isoDate) => {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const datePart = new Intl.DateTimeFormat('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(dt);
+    const weekdayPart = new Intl.DateTimeFormat('en-IN', {
+      weekday: 'short',
+      timeZone: 'UTC',
+    }).format(dt);
+    return { datePart, weekdayPart };
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* =========================================================================
+          1. UNIFIED HEADER WITH BACK BUTTON & MONTH PICKER
+          ========================================================================= */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
+        <div>
+          <div className="mb-2">
+            <NavLink
+              to="/charts"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#435269] dark:text-[#91A8BF] hover:text-[#111923] dark:hover:text-white transition"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Charts</span>
+            </NavLink>
+          </div>
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+              <UtensilsCrossed className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+              Manage Tiffin
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
+            Track daily Lunch & Dinner tiffins from the 1st to the last day of each month.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
+          />
+        </div>
+      </div>
+
+      {/* =========================================================================
+          2. FOUR SUMMARY KPI CARDS
+          ========================================================================= */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
+          <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+            Total Tiffins ({selectedMonth})
+          </p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-[#111923] dark:text-[#F3F7FC] mt-1 tabular-nums">
+            {totalMeals}
+          </p>
+          <p className="text-[11px] text-[#637083] dark:text-slate-400 mt-1.5 font-medium">
+            Lunch + Dinner combined
+          </p>
+        </div>
+
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-xl bg-[#F0E5D8] dark:bg-amber-500/15 border border-[#E0D0BE] dark:border-amber-500/30 flex items-center justify-center text-[#885D2E] dark:text-amber-400 shrink-0">
+            <Sun className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Lunch Received
+            </p>
+            <p className="text-xl sm:text-2xl font-extrabold text-[#111923] dark:text-[#F3F7FC] mt-0.5 tabular-nums">
+              {totalLunch}
+            </p>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-xl bg-[#DAE7F0] dark:bg-indigo-500/15 border border-[#C2D6E6] dark:border-indigo-500/30 flex items-center justify-center text-[#2D5F84] dark:text-indigo-400 shrink-0">
+            <Moon className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Dinner Received
+            </p>
+            <p className="text-xl sm:text-2xl font-extrabold text-[#111923] dark:text-[#F3F7FC] mt-0.5 tabular-nums">
+              {totalDinner}
+            </p>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-xl bg-[#DCEBE6] dark:bg-emerald-500/15 border border-[#00B98B]/30 flex items-center justify-center text-[#245D51] dark:text-emerald-400 shrink-0">
+            <CalendarDays className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+              Active Days
+            </p>
+            <p className="text-xl sm:text-2xl font-extrabold text-[#111923] dark:text-[#F3F7FC] mt-0.5 tabular-nums">
+              {daysWithMeals}{' '}
+              <span className="text-xs font-semibold text-[#637083] dark:text-slate-400">
+                / {days.length}
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          3. MONTHLY TIFFIN LOG (1ST TO LAST DATE)
+          ========================================================================= */}
+      <div className="rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[#CCD3DE] dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#111923] dark:text-[#F3F7FC]">
+              Daily Tiffin Register ({selectedMonth})
+            </h2>
+            <p className="text-xs text-[#435269] dark:text-[#91A8BF] mt-0.5">
+              Tap Lunch or Dinner to mark received and automatically record the time (editable).
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-[#637083] dark:text-slate-400">
+            {days.length} days in month
+          </span>
+        </div>
+
+        {isLoading ? (
+          <div className="p-12 text-center text-xs text-[#637083] dark:text-slate-500 animate-pulse">
+            Loading monthly tiffin schedule...
+          </div>
+        ) : (
+          <div className="divide-y divide-[#CCD3DE]/80 dark:divide-slate-800/60">
+            {days.map((day) => {
+              const { datePart, weekdayPart } = formatDayLabel(day.date);
+              const isToday = day.date === todayIst;
+
+              return (
+                <div
+                  key={day.date}
+                  className={`p-4 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-3 transition ${
+                    isToday
+                      ? 'bg-[#DCEBE6]/60 dark:bg-emerald-500/10'
+                      : 'hover:bg-[#E3E7ED]/40 dark:hover:bg-slate-800/30'
+                  }`}
+                >
+                  {/* Date & Weekday */}
+                  <div className="flex items-center gap-3 min-w-[150px]">
+                    <div
+                      className={`px-2.5 py-1.5 rounded-[10px] border text-center min-w-[68px] ${
+                        isToday
+                          ? 'bg-[#111317] text-white border-[#111317]'
+                          : 'bg-[#E3E7ED] dark:bg-slate-800 text-[#111923] dark:text-slate-200 border-[#CCD3DE] dark:border-slate-700'
+                      }`}
+                    >
+                      <p className="text-xs font-extrabold leading-tight">{datePart}</p>
+                      <p
+                        className={`text-[10px] font-semibold ${
+                          isToday ? 'text-emerald-300' : 'text-[#637083] dark:text-slate-400'
+                        }`}
+                      >
+                        {weekdayPart}
+                      </p>
+                    </div>
+                    {isToday && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#00B98B] text-[#071C17]">
+                        Today
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Lunch & Dinner Controls */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
+                    {/* LUNCH */}
+                    <div
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-[12px] border transition ${
+                        day.lunchReceived
+                          ? 'bg-[#DCEBE6] dark:bg-emerald-500/15 border-[#00B98B]/50 dark:border-emerald-500/40'
+                          : 'bg-[#E3E7ED]/70 dark:bg-slate-950/70 border-[#CCD3DE] dark:border-slate-800'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleMutation.mutate({ date: day.date, mealType: 'LUNCH' })
+                        }
+                        className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
+                      >
+                        <div
+                          className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
+                            day.lunchReceived
+                              ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
+                              : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
+                          }`}
+                        >
+                          {day.lunchReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Sun className="h-3.5 w-3.5 text-[#885D2E] dark:text-amber-400" />
+                            <span className="text-xs font-bold text-[#111923] dark:text-white">
+                              Lunch
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
+                            {day.lunchReceived ? 'Received' : 'Tap to mark'}
+                          </p>
+                        </div>
+                      </button>
+
+                      {day.lunchReceived && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
+                          <input
+                            type="time"
+                            value={day.lunchTime || ''}
+                            onChange={(e) =>
+                              toggleMutation.mutate({
+                                date: day.date,
+                                mealType: 'LUNCH',
+                                received: true,
+                                time: e.target.value,
+                              })
+                            }
+                            aria-label={`Lunch time for ${day.date}`}
+                            className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* DINNER */}
+                    <div
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-[12px] border transition ${
+                        day.dinnerReceived
+                          ? 'bg-[#DCEBE6] dark:bg-emerald-500/15 border-[#00B98B]/50 dark:border-emerald-500/40'
+                          : 'bg-[#E3E7ED]/70 dark:bg-slate-950/70 border-[#CCD3DE] dark:border-slate-800'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleMutation.mutate({ date: day.date, mealType: 'DINNER' })
+                        }
+                        className="flex items-center gap-2.5 cursor-pointer text-left flex-1 min-w-0"
+                      >
+                        <div
+                          className={`h-6 w-6 rounded-lg flex items-center justify-center border transition shrink-0 ${
+                            day.dinnerReceived
+                              ? 'bg-[#00B98B] border-[#00B98B] text-[#071C17]'
+                              : 'bg-white/80 dark:bg-slate-900 border-[#B6C0CD] dark:border-slate-700'
+                          }`}
+                        >
+                          {day.dinnerReceived && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Moon className="h-3.5 w-3.5 text-[#2D5F84] dark:text-indigo-400" />
+                            <span className="text-xs font-bold text-[#111923] dark:text-white">
+                              Dinner
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-medium text-[#435269] dark:text-slate-400">
+                            {day.dinnerReceived ? 'Received' : 'Tap to mark'}
+                          </p>
+                        </div>
+                      </button>
+
+                      {day.dinnerReceived && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
+                          <input
+                            type="time"
+                            value={day.dinnerTime || ''}
+                            onChange={(e) =>
+                              toggleMutation.mutate({
+                                date: day.date,
+                                mealType: 'DINNER',
+                                received: true,
+                                time: e.target.value,
+                              })
+                            }
+                            aria-label={`Dinner time for ${day.date}`}
+                            className="bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
