@@ -70,9 +70,20 @@ public class AnalyticsService {
                     .doubleValue();
         }
 
+        LocalDate todayIst = DateUtil.todayIst();
+        YearMonth currentYm = YearMonth.from(todayIst);
+        int daysElapsed;
+        if (ym.equals(currentYm)) {
+            daysElapsed = todayIst.getDayOfMonth();
+        } else if (ym.isBefore(currentYm)) {
+            daysElapsed = ym.lengthOfMonth();
+        } else {
+            daysElapsed = 0;
+        }
+
         BigDecimal dailyAverage = BigDecimal.ZERO;
-        if (ym.lengthOfMonth() > 0) {
-            dailyAverage = monthTotal.divide(BigDecimal.valueOf(ym.lengthOfMonth()), 2, RoundingMode.HALF_UP);
+        if (daysElapsed > 0) {
+            dailyAverage = monthTotal.divide(BigDecimal.valueOf(daysElapsed), 2, RoundingMode.HALF_UP);
         }
 
         // 2. Category Spend Breakdown (Donut Chart)
@@ -103,8 +114,7 @@ public class AnalyticsService {
             dailyMap.put((LocalDate) row[0], (BigDecimal) row[1]);
         }
         List<DailySpendDto> dailyTrend = new ArrayList<>();
-        LocalDate todayIst = DateUtil.todayIst();
-        LocalDate trendEnd = end.isAfter(todayIst) && !ym.isBefore(YearMonth.from(todayIst)) ? todayIst : end;
+        LocalDate trendEnd = end.isAfter(todayIst) && !ym.isBefore(currentYm) ? todayIst : end;
         LocalDate cursor = start;
         while (!cursor.isAfter(trendEnd)) {
             dailyTrend.add(new DailySpendDto(cursor, dailyMap.getOrDefault(cursor, BigDecimal.ZERO)));
