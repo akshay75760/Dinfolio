@@ -166,17 +166,19 @@ export default function ExpensesPage() {
     ? data.expenses
     : [];
   const monthTotal = Number(data?.monthTotal || 0);
+  const overallMonthTotal = Number(data?.overallMonthTotal ?? data?.monthTotal ?? 0);
   const weekTotal = Number(data?.weekTotal || 0);
   const todayTotal = Number(data?.todayTotal || 0);
   const monthlyBudget = Number(data?.monthlyBudget ?? 0);
+  const isCategoryFiltered = selectedCategory !== 'ALL';
   const budgetPct = Number(
     data?.budgetUsedPct != null
       ? data.budgetUsedPct
       : monthlyBudget > 0
-      ? Math.min(Math.round((monthTotal / monthlyBudget) * 100), 100)
+      ? Math.min(Math.round((overallMonthTotal / monthlyBudget) * 100), 100)
       : 0
   );
-  const isOverBudget = monthlyBudget > 0 && monthTotal > monthlyBudget;
+  const isOverBudget = monthlyBudget > 0 && overallMonthTotal > monthlyBudget;
 
   return (
     <div className="space-y-6">
@@ -228,26 +230,26 @@ export default function ExpensesPage() {
         {/* Card 1: Today's Spend */}
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
           <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
-            Today's Outflow (IST)
+            Today's Outflow {isCategoryFiltered ? `(${selectedCategory})` : '(IST)'}
           </p>
           <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
             ₹{todayTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
-            Recorded for today ({todayIst})
+            {isCategoryFiltered ? `${selectedCategory} spend today (${todayIst})` : `Recorded for today (${todayIst})`}
           </p>
         </div>
 
         {/* Card 2: Weekly Spend */}
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
           <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
-            This Week's Spend
+            This Week's Spend {isCategoryFiltered ? `(${selectedCategory})` : ''}
           </p>
           <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
             ₹{weekTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
-            Current week (Mon–Sun IST)
+            {isCategoryFiltered ? `${selectedCategory} (Mon–Sun IST)` : 'Current week (Mon–Sun IST)'}
           </p>
         </div>
 
@@ -256,7 +258,7 @@ export default function ExpensesPage() {
           <div className="flex justify-between items-start gap-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
-                Month Total ({selectedMonth})
+                {isCategoryFiltered ? `${selectedCategory} (${selectedMonth})` : `Month Total (${selectedMonth})`}
               </p>
               <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-white mt-1 tracking-tight tabular-nums">
                 ₹{monthTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -267,11 +269,11 @@ export default function ExpensesPage() {
             </span>
           </div>
           <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
-            Across selected category filter
+            {isCategoryFiltered ? `Filtered by ${selectedCategory}` : 'Across all categories'}
           </p>
         </div>
 
-        {/* Card 3: Budget Progress */}
+        {/* Card 4: Budget Progress */}
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -293,7 +295,7 @@ export default function ExpensesPage() {
 
             <div className="flex items-baseline justify-between mb-1.5">
               <span className="text-lg font-black text-[#111923] dark:text-white">
-                ₹{monthTotal.toLocaleString('en-IN')}
+                ₹{overallMonthTotal.toLocaleString('en-IN')}
               </span>
               <span className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
                 / ₹{monthlyBudget.toLocaleString('en-IN')}
@@ -318,8 +320,8 @@ export default function ExpensesPage() {
           <p className="text-[11px] font-medium text-[#435269] dark:text-[#91A8BF]">
             {monthlyBudget > 0
               ? isOverBudget
-                ? `Exceeded budget by ₹${(monthTotal - monthlyBudget).toLocaleString('en-IN')}`
-                : `Remaining: ₹${(monthlyBudget - monthTotal).toLocaleString('en-IN')} (${100 - budgetPct}%)`
+                ? `Exceeded budget by ₹${(overallMonthTotal - monthlyBudget).toLocaleString('en-IN')}`
+                : `Remaining: ₹${(monthlyBudget - overallMonthTotal).toLocaleString('en-IN')} (${100 - budgetPct}%)`
               : 'Tap "Set" to configure your monthly budget.'}
           </p>
         </div>
@@ -352,10 +354,17 @@ export default function ExpensesPage() {
           4. TRANSACTIONS LIST WITH DESIGNED EMPTY STATE
           ========================================================================= */}
       <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-base font-bold text-[#111923] dark:text-white">
-            Transactions History
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-bold text-[#111923] dark:text-white">
+              Transactions History
+            </h2>
+            {isCategoryFiltered && (
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#CDEFE4] dark:bg-emerald-500/20 text-[#006C60] dark:text-emerald-300 border border-[#00B98B]/30">
+                {selectedCategory}: ₹{monthTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            )}
+          </div>
           <span className="text-xs text-[#435269] dark:text-[#91A8BF] font-medium">
             Showing {expenses.length} records
           </span>

@@ -7,6 +7,7 @@ public record ExpenseListResponse(
         BigDecimal todayTotal,
         BigDecimal weekTotal,
         BigDecimal monthTotal,
+        BigDecimal overallMonthTotal,
         BigDecimal monthlyBudget,
         double budgetUsedPct,
         List<ExpenseDto> items

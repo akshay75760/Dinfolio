@@ -80,9 +80,12 @@ public class ExpenseService {
                 .map(this::toDto)
                 .toList();
 
-        BigDecimal todayTotal = expenseRepository.sumAmountByDate(userId, today);
-        BigDecimal weekTotal = expenseRepository.sumAmountByDateRange(userId, weekStart, weekEnd);
-        BigDecimal monthTotal = expenseRepository.sumAmountByDateRange(userId, start, end);
+        BigDecimal overallMonthTotal = expenseRepository.sumAmountByDateRange(userId, start, end);
+        BigDecimal todayTotal = expenseRepository.sumAmountByDateAndCategory(userId, today, category);
+        BigDecimal weekTotal = expenseRepository.sumAmountByDateRangeAndCategory(userId, weekStart, weekEnd, category);
+        BigDecimal monthTotal = (category == null)
+                ? overallMonthTotal
+                : expenseRepository.sumAmountByDateRangeAndCategory(userId, start, end, category);
 
         BigDecimal monthlyBudget = monthlyBudgetRepository
                 .findByUserIdAndBudgetMonth(userId, ym.toString())
@@ -91,12 +94,12 @@ public class ExpenseService {
 
         double budgetUsedPct = 0.0;
         if (monthlyBudget.compareTo(BigDecimal.ZERO) > 0) {
-            budgetUsedPct = monthTotal.divide(monthlyBudget, 4, RoundingMode.HALF_UP)
+            budgetUsedPct = overallMonthTotal.divide(monthlyBudget, 4, RoundingMode.HALF_UP)
                     .multiply(BigDecimal.valueOf(100))
                     .doubleValue();
         }
 
-        return new ExpenseListResponse(todayTotal, weekTotal, monthTotal, monthlyBudget, budgetUsedPct, items);
+        return new ExpenseListResponse(todayTotal, weekTotal, monthTotal, overallMonthTotal, monthlyBudget, budgetUsedPct, items);
     }
 
     public ExpenseDto toDto(Expense expense) {
