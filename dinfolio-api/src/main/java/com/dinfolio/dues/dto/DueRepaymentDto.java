@@ -12,5 +12,6 @@ public record DueRepaymentDto(
         LocalDate repaymentDate,
         PaymentMode paymentMode,
         String note,
+        String recordType,
         Instant createdAt
 ) {}

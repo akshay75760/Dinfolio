@@ -81,8 +81,9 @@ export default function DuesPage() {
   const [description, setDescription] = useState('');
   const [dueError, setDueError] = useState('');
 
-  // Add/Edit Repayment Modal State
+  // Add/Edit Repayment or Addition Modal State
   const [isRepModalOpen, setIsRepModalOpen] = useState(false);
+  const [repModalMode, setRepModalMode] = useState('REPAYMENT'); // 'REPAYMENT' | 'ADDITION'
   const [activeDueForRep, setActiveDueForRep] = useState(null);
   const [editingRepayment, setEditingRepayment] = useState(null);
   const [repAmount, setRepAmount] = useState('');
@@ -179,6 +180,16 @@ export default function DuesPage() {
       queryClient.invalidateQueries({ queryKey: ['dues'] });
     },
     onError: (err) => setRepError(err.response?.data?.detail || 'Failed to record payment.'),
+  });
+
+  const addAmountMutation = useMutation({
+    mutationFn: async ({ dueId, payload }) =>
+      apiClient.post(`/api/v1/dues/${dueId}/add-amount`, payload),
+    onSuccess: () => {
+      setIsRepModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['dues'] });
+    },
+    onError: (err) => setRepError(err.response?.data?.detail || 'Failed to add amount.'),
   });
 
   const updateRepaymentMutation = useMutation({
@@ -296,7 +307,20 @@ export default function DuesPage() {
   const openAddRepaymentModal = (entry) => {
     setActiveDueForRep(entry);
     setEditingRepayment(null);
+    setRepModalMode('REPAYMENT');
     setRepAmount(String(entry.remainingBalance));
+    setRepDate(todayIst);
+    setRepMode(entry.paymentMode || 'UPI');
+    setRepNote('');
+    setRepError('');
+    setIsRepModalOpen(true);
+  };
+
+  const openAddAmountModal = (entry) => {
+    setActiveDueForRep(entry);
+    setEditingRepayment(null);
+    setRepModalMode('ADDITION');
+    setRepAmount('');
     setRepDate(todayIst);
     setRepMode(entry.paymentMode || 'UPI');
     setRepNote('');
@@ -307,6 +331,7 @@ export default function DuesPage() {
   const openEditRepaymentModal = (entry, rep) => {
     setActiveDueForRep(entry);
     setEditingRepayment(rep);
+    setRepModalMode(rep.recordType === 'ADDITION' ? 'ADDITION' : 'REPAYMENT');
     setRepAmount(String(rep.amount));
     setRepDate(rep.repaymentDate || todayIst);
     setRepMode(rep.paymentMode || 'UPI');
@@ -359,6 +384,8 @@ export default function DuesPage() {
     };
     if (editingRepayment) {
       updateRepaymentMutation.mutate({ repaymentId: editingRepayment.id, payload });
+    } else if (repModalMode === 'ADDITION') {
+      addAmountMutation.mutate({ dueId: activeDueForRep.id, payload });
     } else {
       addRepaymentMutation.mutate({ dueId: activeDueForRep.id, payload });
     }
@@ -732,6 +759,15 @@ export default function DuesPage() {
 
                     <button
                       type="button"
+                      onClick={() => openAddAmountModal(entry)}
+                      className="px-3 py-1.5 rounded-[10px] text-xs font-bold bg-[#DAE7F0] hover:bg-[#C2D6E6] text-[#2D5F84] dark:bg-sky-500/20 dark:text-sky-300 cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Amount</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() =>
                         setExpandedIds((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))
                       }
@@ -770,52 +806,65 @@ export default function DuesPage() {
                   </div>
                 </div>
 
-                {/* Expandable Repayment History */}
+                {/* Expandable Transaction & Repayment History */}
                 {isExpanded && (
                   <div className="pt-3 border-t border-[#CCD3DE]/60 dark:border-slate-800 space-y-2">
                     <p className="text-xs font-bold text-[#111923] dark:text-slate-200">
-                      Repayment History
+                      Transaction & Repayment History
                     </p>
                     {!entry.repayments?.length ? (
                       <p className="text-xs text-[#637083] dark:text-slate-400">
-                        No repayments recorded yet.
+                        No additions or repayments recorded yet.
                       </p>
                     ) : (
                       <div className="space-y-2">
-                        {entry.repayments.map((rep) => (
-                          <div
-                            key={rep.id}
-                            className="p-3 rounded-xl bg-[#E3E7ED]/70 dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
-                          >
-                            <div>
-                              <span className="font-extrabold text-[#111923] dark:text-white">
-                                ₹{Number(rep.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                              </span>
-                              <span className="text-[#435269] dark:text-slate-400 ml-2">
-                                {rep.repaymentDate} • {rep.paymentMode}
-                                {rep.note ? ` • ${rep.note}` : ''}
-                              </span>
+                        {entry.repayments.map((rep) => {
+                          const isAddition = rep.recordType === 'ADDITION';
+                          return (
+                            <div
+                              key={rep.id}
+                              className="p-3 rounded-xl bg-[#E3E7ED]/70 dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                    isAddition
+                                      ? 'bg-sky-500/15 text-sky-700 border-sky-500/30 dark:text-sky-300'
+                                      : 'bg-[#CDEFE4] text-[#006C60] border-[#00B98B]/40 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                  }`}
+                                >
+                                  {isAddition ? '+ ADDED' : 'SETTLED / PAID'}
+                                </span>
+                                <span className="font-extrabold text-[#111923] dark:text-white">
+                                  {isAddition ? '+' : '-'}₹
+                                  {Number(rep.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </span>
+                                <span className="text-[#435269] dark:text-slate-400">
+                                  {rep.repaymentDate} • {rep.paymentMode}
+                                  {rep.note ? ` • ${rep.note}` : ''}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditRepaymentModal(entry, rep)}
+                                  className="p-1.5 text-[#637083] hover:text-[#111923] dark:hover:text-white cursor-pointer"
+                                  title="Edit record"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteRepaymentMutation.mutate(rep.id)}
+                                  className="p-1.5 text-[#637083] hover:text-rose-500 cursor-pointer"
+                                  title="Delete record"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => openEditRepaymentModal(entry, rep)}
-                                className="p-1.5 text-[#637083] hover:text-[#111923] dark:hover:text-white cursor-pointer"
-                                title="Edit repayment"
-                              >
-                                <Edit2 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteRepaymentMutation.mutate(rep.id)}
-                                className="p-1.5 text-[#637083] hover:text-rose-500 cursor-pointer"
-                                title="Delete repayment"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1246,7 +1295,13 @@ export default function DuesPage() {
           <div className="w-full max-w-sm rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-[#111923] dark:text-white">
-                {editingRepayment ? 'Edit Payment' : `Record Payment • ${activeDueForRep.personName}`}
+                {editingRepayment
+                  ? repModalMode === 'ADDITION'
+                    ? 'Edit Added Amount'
+                    : 'Edit Payment'
+                  : repModalMode === 'ADDITION'
+                  ? `Add Amount • ${activeDueForRep.personName}`
+                  : `Record Payment • ${activeDueForRep.personName}`}
               </h3>
               <button
                 type="button"
@@ -1332,10 +1387,14 @@ export default function DuesPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={addRepaymentMutation.isPending || updateRepaymentMutation.isPending}
+                  disabled={
+                    addRepaymentMutation.isPending ||
+                    updateRepaymentMutation.isPending ||
+                    addAmountMutation.isPending
+                  }
                   className="px-5 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] cursor-pointer"
                 >
-                  Save Payment
+                  {repModalMode === 'ADDITION' ? 'Add Amount' : 'Save Payment'}
                 </button>
               </div>
             </form>

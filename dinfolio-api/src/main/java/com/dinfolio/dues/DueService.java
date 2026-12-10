@@ -138,6 +138,30 @@ public class DueService {
     }
 
     @Transactional
+    public DueEntryDto addAmount(Long userId, Long dueId, RepaymentRequest request) {
+        DueEntry entry = dueEntryRepository.findByIdAndUserId(dueId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
+
+        entry.setAmount(entry.getAmount().add(request.amount()));
+        dueEntryRepository.save(entry);
+
+        LocalDate addDate = request.repaymentDate() != null ? request.repaymentDate() : DateUtil.todayIst();
+        DueRepayment addition = new DueRepayment(
+                dueId,
+                userId,
+                request.amount(),
+                addDate,
+                request.paymentMode(),
+                request.note() != null ? request.note().trim() : null
+        );
+        addition.setRecordType("ADDITION");
+        repaymentRepository.save(addition);
+
+        List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
+        return toDto(entry, updatedReps, DateUtil.todayIst());
+    }
+
+    @Transactional
     public DueEntryDto settleFull(Long userId, Long dueId, PaymentMode paymentMode) {
         DueEntry entry = dueEntryRepository.findByIdAndUserId(dueId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
@@ -165,6 +189,30 @@ public class DueService {
     }
 
     @Transactional
+    public DueEntryDto addAmount(Long userId, Long dueId, RepaymentRequest request) {
+        DueEntry entry = dueEntryRepository.findByIdAndUserId(dueId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
+
+        entry.setAmount(entry.getAmount().add(request.amount()));
+        dueEntryRepository.save(entry);
+
+        LocalDate addDate = request.repaymentDate() != null ? request.repaymentDate() : DateUtil.todayIst();
+        DueRepayment addition = new DueRepayment(
+                dueId,
+                userId,
+                request.amount(),
+                addDate,
+                request.paymentMode(),
+                request.note() != null ? request.note().trim() : null
+        );
+        addition.setRecordType("ADDITION");
+        repaymentRepository.save(addition);
+
+        List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
+        return toDto(entry, updatedReps, DateUtil.todayIst());
+    }
+
+    @Transactional
     public DueEntryDto updateRepayment(Long userId, Long repaymentId, RepaymentRequest request) {
         DueRepayment repayment = repaymentRepository.findByIdAndUserId(repaymentId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Repayment record not found"));
@@ -173,14 +221,25 @@ public class DueService {
                 .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
 
         List<DueRepayment> reps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(entry.getId(), userId);
-        BigDecimal otherPaid = reps.stream()
-                .filter(r -> !r.getId().equals(repaymentId))
-                .map(DueRepayment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal maxAllowed = entry.getAmount().subtract(otherPaid);
-        if (request.amount().compareTo(maxAllowed) > 0) {
-            throw new IllegalArgumentException("Repayment exceeds remaining allowed balance of ₹" + maxAllowed);
+        if ("ADDITION".equals(repayment.getRecordType())) {
+            BigDecimal newTotal = entry.getAmount().subtract(repayment.getAmount()).add(request.amount());
+            BigDecimal totalPaid = sumRepayments(reps);
+            if (newTotal.compareTo(totalPaid) < 0 || newTotal.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Total due amount cannot be less than already repaid amount (₹" + totalPaid + ")");
+            }
+            entry.setAmount(newTotal);
+            dueEntryRepository.save(entry);
+        } else {
+            BigDecimal otherPaid = reps.stream()
+                    .filter(r -> !r.getId().equals(repaymentId) && !"ADDITION".equals(r.getRecordType()))
+                    .map(DueRepayment::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal maxAllowed = entry.getAmount().subtract(otherPaid);
+            if (request.amount().compareTo(maxAllowed) > 0) {
+                throw new IllegalArgumentException("Repayment exceeds remaining allowed balance of ₹" + maxAllowed);
+            }
         }
 
         repayment.setAmount(request.amount());
@@ -199,16 +258,29 @@ public class DueService {
                 .orElseThrow(() -> new IllegalArgumentException("Repayment record not found"));
 
         Long dueId = repayment.getDueId();
-        repaymentRepository.delete(repayment);
-
         DueEntry entry = dueEntryRepository.findByIdAndUserId(dueId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
+
+        if ("ADDITION".equals(repayment.getRecordType())) {
+            List<DueRepayment> reps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
+            BigDecimal totalPaid = sumRepayments(reps);
+            BigDecimal newTotal = entry.getAmount().subtract(repayment.getAmount());
+            if (newTotal.compareTo(totalPaid) < 0 || newTotal.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Cannot remove this addition because total due cannot be less than repaid amount (₹" + totalPaid + ")");
+            }
+            entry.setAmount(newTotal);
+            dueEntryRepository.save(entry);
+        }
+
+        repaymentRepository.delete(repayment);
+
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());
     }
 
     private BigDecimal sumRepayments(List<DueRepayment> reps) {
         return reps.stream()
+                .filter(r -> !"ADDITION".equals(r.getRecordType()))
                 .map(DueRepayment::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -243,6 +315,7 @@ public class DueService {
                         r.getRepaymentDate(),
                         r.getPaymentMode(),
                         r.getNote(),
+                        r.getRecordType(),
                         r.getCreatedAt()
                 ))
                 .toList();

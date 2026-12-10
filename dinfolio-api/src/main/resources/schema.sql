@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS due_repayments (
     repayment_date DATE NOT NULL,
     payment_mode   VARCHAR(30) NOT NULL,
     note           VARCHAR(255),
+    record_type    VARCHAR(20) DEFAULT 'REPAYMENT',
     created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_due_repayments_due ON due_repayments(due_id, repayment_date DESC);

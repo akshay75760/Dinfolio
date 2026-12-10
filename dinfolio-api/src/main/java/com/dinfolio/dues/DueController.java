@@ -63,6 +63,16 @@ public class DueController {
         return ResponseEntity.status(HttpStatus.CREATED).body(dueService.addRepayment(userId, id, request));
     }
 
+    @PostMapping("/{id}/add-amount")
+    @Operation(summary = "Add an additional amount to an existing due entry")
+    public ResponseEntity<DueEntryDto> addAmount(
+            @PathVariable Long id,
+            @Valid @RequestBody RepaymentRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(dueService.addAmount(userId, id, request));
+    }
+
     @PostMapping("/{id}/settle")
     @Operation(summary = "Settle remaining balance in full")
     public ResponseEntity<DueEntryDto> settleFull(

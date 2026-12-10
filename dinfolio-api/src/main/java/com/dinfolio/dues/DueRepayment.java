@@ -33,6 +33,9 @@ public class DueRepayment {
     @Column(length = 255)
     private String note;
 
+    @Column(name = "record_type", length = 20)
+    private String recordType = "REPAYMENT"; // REPAYMENT or ADDITION
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -75,6 +78,11 @@ public class DueRepayment {
 
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+
+    public String getRecordType() {
+        return "ADDITION".equals(recordType) ? "ADDITION" : "REPAYMENT";
+    }
+    public void setRecordType(String recordType) { this.recordType = recordType; }
 
     public Instant getCreatedAt() { return createdAt; }
 }
