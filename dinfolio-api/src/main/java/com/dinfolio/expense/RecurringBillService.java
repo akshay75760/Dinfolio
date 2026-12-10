@@ -44,7 +44,7 @@ public class RecurringBillService {
                 userId,
                 request.title().trim(),
                 request.amount(),
-                request.category(),
+                request.category().trim().toUpperCase(),
                 request.paymentMode(),
                 dueDay
         );

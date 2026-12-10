@@ -28,7 +28,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("userId") Long userId,
             @Param("start") LocalDate start,
             @Param("end") LocalDate end,
-            @Param("category") Category category,
+            @Param("category") String category,
             @Param("paymentMode") PaymentMode paymentMode
     );
 
@@ -36,13 +36,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     BigDecimal sumAmountByDate(@Param("userId") Long userId, @Param("date") LocalDate date);
 
     @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.userId = :userId AND e.spentDate = :date AND (:category IS NULL OR e.category = :category)")
-    BigDecimal sumAmountByDateAndCategory(@Param("userId") Long userId, @Param("date") LocalDate date, @Param("category") Category category);
+    BigDecimal sumAmountByDateAndCategory(@Param("userId") Long userId, @Param("date") LocalDate date, @Param("category") String category);
 
     @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.userId = :userId AND e.spentDate >= :start AND e.spentDate <= :end")
     BigDecimal sumAmountByDateRange(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end);
 
     @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e WHERE e.userId = :userId AND e.spentDate >= :start AND e.spentDate <= :end AND (:category IS NULL OR e.category = :category)")
-    BigDecimal sumAmountByDateRangeAndCategory(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end, @Param("category") Category category);
+    BigDecimal sumAmountByDateRangeAndCategory(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end, @Param("category") String category);
 
     @Query("SELECT e.category, SUM(e.amount), COUNT(e) FROM Expense e " +
            "WHERE e.userId = :userId AND e.spentDate >= :start AND e.spentDate <= :end " +

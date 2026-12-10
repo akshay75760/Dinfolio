@@ -22,9 +22,8 @@ public class RecurringBill {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private Category category;
+    private String category;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_mode", nullable = false, length = 30)
@@ -41,7 +40,7 @@ public class RecurringBill {
 
     public RecurringBill() {}
 
-    public RecurringBill(Long userId, String title, BigDecimal amount, Category category, PaymentMode paymentMode, int dueDay) {
+    public RecurringBill(Long userId, String title, BigDecimal amount, String category, PaymentMode paymentMode, int dueDay) {
         this.userId = userId;
         this.title = title;
         this.amount = amount;
@@ -63,8 +62,8 @@ public class RecurringBill {
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
 
-    public Category getCategory() { return category; }
-    public void setCategory(Category category) { this.category = category; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
     public PaymentMode getPaymentMode() { return paymentMode; }
     public void setPaymentMode(PaymentMode paymentMode) { this.paymentMode = paymentMode; }

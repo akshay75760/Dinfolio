@@ -64,6 +64,16 @@ export default function TodayDashboardPage() {
     },
   });
 
+  // Fetch Custom + Default Expense Categories
+  const { data: catData } = useQuery({
+    queryKey: ['expense-categories'],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/expense-categories');
+      return res.data;
+    },
+  });
+  const expenseCategories = Array.isArray(catData?.all) ? catData.all : EXPENSE_CATEGORIES;
+
   // 1-Tap Target Toggle Mutation
   const toggleMutation = useMutation({
     mutationFn: async (targetId) => {
@@ -794,7 +804,7 @@ export default function TodayDashboardPage() {
                   Category *
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {EXPENSE_CATEGORIES.map((c) => (
+                  {expenseCategories.map((c) => (
                     <button
                       key={c}
                       type="button"

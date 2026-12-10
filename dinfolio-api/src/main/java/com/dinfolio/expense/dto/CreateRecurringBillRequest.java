@@ -1,6 +1,5 @@
 package com.dinfolio.expense.dto;
 
-import com.dinfolio.expense.Category;
 import com.dinfolio.expense.PaymentMode;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -14,8 +13,9 @@ public record CreateRecurringBillRequest(
         @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
         BigDecimal amount,
 
-        @NotNull(message = "Category is required")
-        Category category,
+        @NotBlank(message = "Category is required")
+        @Size(max = 50)
+        String category,
 
         @NotNull(message = "Payment mode is required")
         PaymentMode paymentMode,

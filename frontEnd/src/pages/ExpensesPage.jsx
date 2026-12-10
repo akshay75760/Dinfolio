@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
-const CATEGORIES = ['ALL', 'FOOD', 'TRAVEL', 'BILLS', 'SHOPPING', 'HEALTH', 'OTHER'];
+const DEFAULT_CATEGORIES = ['FOOD', 'TRAVEL', 'BILLS', 'SHOPPING', 'HEALTH', 'OTHER'];
 const PAYMENT_MODES = ['UPI', 'CASH', 'CARD', 'NETBANKING'];
 
 export default function ExpensesPage() {
@@ -42,6 +42,39 @@ export default function ExpensesPage() {
   const [editingExpense, setEditingExpense] = useState(null);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isBillModalOpen, setIsBillModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [catError, setCatError] = useState('');
+
+  // Fetch Custom + Default Expense Categories
+  const { data: catData } = useQuery({
+    queryKey: ['expense-categories'],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/expense-categories');
+      return res.data;
+    },
+  });
+
+  const allCategories = Array.isArray(catData?.all) ? catData.all : DEFAULT_CATEGORIES;
+  const filterCategories = ['ALL', ...allCategories];
+  const customCategories = Array.isArray(catData?.custom) ? catData.custom : [];
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (name) => apiClient.post('/api/v1/expense-categories', { name }),
+    onSuccess: () => {
+      setNewCatName('');
+      setCatError('');
+      queryClient.invalidateQueries({ queryKey: ['expense-categories'] });
+    },
+    onError: (err) => setCatError(err.response?.data?.detail || 'Failed to add category.'),
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id) => apiClient.delete(`/api/v1/expense-categories/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expense-categories'] });
+    },
+  });
 
   // Recurring Bill Form State
   const [billTitle, setBillTitle] = useState('');
@@ -476,7 +509,7 @@ export default function ExpensesPage() {
           <span className="text-xs font-bold text-[#435269] dark:text-[#91A8BF] pl-2 pr-1 shrink-0 flex items-center gap-1">
             <Tag className="h-3.5 w-3.5" /> Category:
           </span>
-          {CATEGORIES.map((cat) => (
+          {filterCategories.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -490,6 +523,18 @@ export default function ExpensesPage() {
               {cat}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setCatError('');
+              setIsCategoryModalOpen(true);
+            }}
+            className="px-2.5 py-1.5 text-xs font-bold rounded-[10px] bg-[#111317] hover:bg-[#282D34] text-white cursor-pointer shrink-0 flex items-center gap-1"
+            title="Add or manage custom categories"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Category</span>
+          </button>
         </div>
 
         <div className="relative w-full lg:w-64 shrink-0">
@@ -731,7 +776,7 @@ export default function ExpensesPage() {
                   Category <span className="text-[#00B98B]">*</span>
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {CATEGORIES.filter((c) => c !== 'ALL').map((c) => (
+                  {allCategories.map((c) => (
                     <button
                       key={c}
                       type="button"
@@ -967,7 +1012,7 @@ export default function ExpensesPage() {
                     onChange={(e) => setBillCategory(e.target.value)}
                     className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs font-semibold text-[#111923] dark:text-white"
                   >
-                    {CATEGORIES.filter((c) => c !== 'ALL').map((c) => (
+                    {allCategories.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
@@ -1005,6 +1050,97 @@ export default function ExpensesPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MANAGE CUSTOM CATEGORIES MODAL
+          ========================================================================= */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#111923] dark:text-white flex items-center gap-2">
+                <Tag className="h-4 w-4 text-[#008F7B]" />
+                <span>Custom Expense Categories</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="text-[#637083] hover:text-[#111923] p-1 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {catError && (
+              <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{catError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (newCatName.trim()) {
+                  createCategoryMutation.mutate(newCatName.trim());
+                }
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                required
+                autoFocus
+                maxLength={40}
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="e.g. TIFFIN, RENT, FUEL, GYM"
+                className="flex-1 bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs font-semibold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+              />
+              <button
+                type="submit"
+                disabled={createCategoryMutation.isPending || !newCatName.trim()}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] cursor-pointer disabled:opacity-50"
+              >
+                Add
+              </button>
+            </form>
+
+            <div>
+              <p className="text-xs font-bold text-[#435269] dark:text-slate-400 mb-2">
+                Your Custom Categories ({customCategories.length})
+              </p>
+              {customCategories.length === 0 ? (
+                <p className="text-xs text-[#637083] dark:text-slate-500 py-3 text-center border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-xl">
+                  No custom categories yet. Default categories (FOOD, TRAVEL, BILLS, SHOPPING, HEALTH, OTHER) are always available.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {customCategories.map((c) => (
+                    <span
+                      key={c.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-xs font-bold text-[#111923] dark:text-white"
+                    >
+                      <span>{c.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedCategory === c.name) setSelectedCategory('ALL');
+                          deleteCategoryMutation.mutate(c.id);
+                        }}
+                        className="text-[#637083] hover:text-rose-500 cursor-pointer"
+                        title="Delete custom category"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -25,11 +25,12 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto createExpense(Long userId, CreateExpenseRequest request) {
         LocalDate spentDate = request.spentDate() != null ? request.spentDate() : DateUtil.todayIst();
+        String normalizedCat = request.category().trim().toUpperCase();
 
         Expense expense = new Expense(
                 userId,
                 request.amount(),
-                request.category(),
+                normalizedCat,
                 request.paymentMode(),
                 request.note() != null ? request.note().trim() : null,
                 spentDate
@@ -45,7 +46,7 @@ public class ExpenseService {
                 .orElseThrow(() -> new IllegalArgumentException("Expense not found or access denied"));
 
         expense.setAmount(request.amount());
-        expense.setCategory(request.category());
+        expense.setCategory(request.category().trim().toUpperCase());
         expense.setPaymentMode(request.paymentMode());
         expense.setNote(request.note() != null ? request.note().trim() : null);
         expense.setSpentDate(request.spentDate());
@@ -65,7 +66,7 @@ public class ExpenseService {
     public ExpenseListResponse getExpenses(
             Long userId,
             String month,
-            Category category,
+            String category,
             PaymentMode paymentMode
     ) {
         YearMonth ym = DateUtil.parseYearMonth(month);
@@ -75,17 +76,21 @@ public class ExpenseService {
         LocalDate weekStart = DateUtil.currentWeekMonday();
         LocalDate weekEnd = weekStart.plusDays(6);
 
-        List<ExpenseDto> items = expenseRepository.findFilteredExpenses(userId, start, end, category, paymentMode)
+        String normalizedCat = (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category.trim()))
+                ? category.trim().toUpperCase()
+                : null;
+
+        List<ExpenseDto> items = expenseRepository.findFilteredExpenses(userId, start, end, normalizedCat, paymentMode)
                 .stream()
                 .map(this::toDto)
                 .toList();
 
         BigDecimal overallMonthTotal = expenseRepository.sumAmountByDateRange(userId, start, end);
-        BigDecimal todayTotal = expenseRepository.sumAmountByDateAndCategory(userId, today, category);
-        BigDecimal weekTotal = expenseRepository.sumAmountByDateRangeAndCategory(userId, weekStart, weekEnd, category);
-        BigDecimal monthTotal = (category == null)
+        BigDecimal todayTotal = expenseRepository.sumAmountByDateAndCategory(userId, today, normalizedCat);
+        BigDecimal weekTotal = expenseRepository.sumAmountByDateRangeAndCategory(userId, weekStart, weekEnd, normalizedCat);
+        BigDecimal monthTotal = (normalizedCat == null)
                 ? overallMonthTotal
-                : expenseRepository.sumAmountByDateRangeAndCategory(userId, start, end, category);
+                : expenseRepository.sumAmountByDateRangeAndCategory(userId, start, end, normalizedCat);
 
         BigDecimal monthlyBudget = monthlyBudgetRepository
                 .findByUserIdAndBudgetMonth(userId, ym.toString())

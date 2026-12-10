@@ -2,7 +2,6 @@ package com.dinfolio.analytics;
 
 import com.dinfolio.analytics.dto.*;
 import com.dinfolio.common.DateUtil;
-import com.dinfolio.expense.Category;
 import com.dinfolio.expense.Expense;
 import com.dinfolio.expense.ExpenseRepository;
 import com.dinfolio.expense.MonthlyBudget;
@@ -90,7 +89,7 @@ public class AnalyticsService {
         List<Object[]> rawCategories = expenseRepository.sumAmountByCategoryBetween(userId, start, end);
         List<CategorySpendDto> categorySpend = new ArrayList<>();
         for (Object[] row : rawCategories) {
-            Category cat = (Category) row[0];
+            String cat = String.valueOf(row[0]);
             BigDecimal total = (BigDecimal) row[1];
             long count = ((Number) row[2]).longValue();
             double pct = 0.0;
@@ -100,7 +99,7 @@ public class AnalyticsService {
                         .doubleValue();
             }
             categorySpend.add(new CategorySpendDto(
-                    cat.name(),
+                    cat,
                     total,
                     count,
                     Math.round(pct * 10.0) / 10.0
@@ -191,9 +190,9 @@ public class AnalyticsService {
         List<Object[]> rawPrevCategories = expenseRepository.sumAmountByCategoryBetween(userId, prevStart, prevEnd);
         Map<String, BigDecimal> prevCatMap = new LinkedHashMap<>();
         for (Object[] row : rawPrevCategories) {
-            Category cat = (Category) row[0];
+            String cat = String.valueOf(row[0]);
             BigDecimal total = (BigDecimal) row[1];
-            prevCatMap.put(cat.name(), total);
+            prevCatMap.put(cat, total);
         }
         Set<String> allCats = new LinkedHashSet<>();
         allCats.addAll(currentCatMap.keySet());

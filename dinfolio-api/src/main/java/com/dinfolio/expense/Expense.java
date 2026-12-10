@@ -22,9 +22,8 @@ public class Expense {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private Category category;
+    private String category;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_mode", nullable = false, length = 30)
@@ -41,7 +40,7 @@ public class Expense {
 
     public Expense() {}
 
-    public Expense(Long userId, BigDecimal amount, Category category, PaymentMode paymentMode, String note, LocalDate spentDate) {
+    public Expense(Long userId, BigDecimal amount, String category, PaymentMode paymentMode, String note, LocalDate spentDate) {
         this.userId = userId;
         this.amount = amount;
         this.category = category;
@@ -75,11 +74,11 @@ public class Expense {
         this.amount = amount;
     }
 
-    public Category getCategory() {
+    public String getCategory() {
         return category;
     }
 
-    public void setCategory(Category category) {
+    public void setCategory(String category) {
         this.category = category;
     }
 

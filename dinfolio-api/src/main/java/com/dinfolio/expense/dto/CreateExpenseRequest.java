@@ -1,7 +1,7 @@
 package com.dinfolio.expense.dto;
 
-import com.dinfolio.expense.Category;
 import com.dinfolio.expense.PaymentMode;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -13,8 +13,9 @@ public record CreateExpenseRequest(
         @Positive(message = "Amount must be greater than zero")
         BigDecimal amount,
 
-        @NotNull(message = "Category is required")
-        Category category,
+        @NotBlank(message = "Category is required")
+        @Size(max = 50, message = "Category cannot exceed 50 characters")
+        String category,
 
         @NotNull(message = "Payment mode is required")
         PaymentMode paymentMode,

@@ -27,7 +27,7 @@ public class ExpenseController {
     @Operation(summary = "Get filtered expenses for a month with today & month totals and budget progress")
     public ResponseEntity<ExpenseListResponse> getExpenses(
             @RequestParam(required = false) String month,
-            @RequestParam(required = false) Category category,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false) PaymentMode paymentMode
     ) {
         Long userId = SecurityUtil.getCurrentUserId();

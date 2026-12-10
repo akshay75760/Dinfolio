@@ -191,6 +191,15 @@ CREATE TABLE IF NOT EXISTS emi_payments (
     CONSTRAINT uq_emi_payment_month UNIQUE (emi_id, paid_month)
 );
 
+-- 1.12 Custom Expense Categories
+CREATE TABLE IF NOT EXISTS expense_categories (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_exp_cat_user_name UNIQUE (user_id, name)
+);
+
 
 
 -- =====================================================================================
