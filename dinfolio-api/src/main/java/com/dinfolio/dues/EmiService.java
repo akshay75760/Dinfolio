@@ -39,6 +39,7 @@ public class EmiService {
 
         BigDecimal monthlyEmiTotal = BigDecimal.ZERO;
         BigDecimal totalRemainingBalance = BigDecimal.ZERO;
+        BigDecimal overdueEmiAmount = BigDecimal.ZERO;
         int activeEmiCount = 0;
         int overdueEmiCount = 0;
 
@@ -53,6 +54,9 @@ public class EmiService {
                 totalRemainingBalance = totalRemainingBalance.add(dto.totalRemainingAmount());
                 if (dto.overdueMonthsCount() > 0) {
                     overdueEmiCount++;
+                    overdueEmiAmount = overdueEmiAmount.add(
+                            plan.getMonthlyAmount().multiply(BigDecimal.valueOf(dto.overdueMonthsCount()))
+                    );
                 }
                 if (!YearMonth.parse(plan.getStartMonth()).isAfter(currentYm)
                         && !YearMonth.parse(dto.endMonth()).isBefore(currentYm)) {
@@ -61,7 +65,7 @@ public class EmiService {
             }
         }
 
-        return new EmiDashboardResponse(monthlyEmiTotal, totalRemainingBalance, activeEmiCount, overdueEmiCount, dtos);
+        return new EmiDashboardResponse(monthlyEmiTotal, totalRemainingBalance, activeEmiCount, overdueEmiCount, overdueEmiAmount, dtos);
     }
 
     @Transactional

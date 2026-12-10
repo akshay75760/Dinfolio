@@ -439,6 +439,7 @@ export default function DuesPage() {
   const totalRemainingEmi = Number(emiData?.totalRemainingBalance || 0);
   const activeEmiCount = emiData?.activeEmiCount || 0;
   const overdueEmiCount = emiData?.overdueEmiCount || 0;
+  const overdueEmiAmount = Number(emiData?.overdueEmiAmount || 0);
 
   return (
     <div className="space-y-6">
@@ -906,9 +907,20 @@ export default function DuesPage() {
             </div>
 
             <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
-              <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
-                Overdue EMIs
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
+                  Overdue EMIs
+                </p>
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    overdueEmiCount > 0
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                      : 'bg-[#CDEFE4] text-[#006C60]'
+                  }`}
+                >
+                  {overdueEmiCount} {overdueEmiCount === 1 ? 'plan' : 'plans'}
+                </span>
+              </div>
               <p
                 className={`text-2xl sm:text-3xl font-black mt-1 tracking-tight tabular-nums ${
                   overdueEmiCount > 0
@@ -916,10 +928,10 @@ export default function DuesPage() {
                     : 'text-[#008F7B] dark:text-emerald-400'
                 }`}
               >
-                {overdueEmiCount}
+                ₹{overdueEmiAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </p>
               <p className="text-[11px] text-[#435269] dark:text-[#91A8BF] mt-1.5 font-medium">
-                {overdueEmiCount > 0 ? 'Unpaid past/due months found' : 'All EMIs up to date'}
+                {overdueEmiCount > 0 ? 'Unpaid past/due EMI amount' : 'All EMIs up to date'}
               </p>
             </div>
           </div>
@@ -993,6 +1005,12 @@ export default function DuesPage() {
                         <p className="text-[11px] text-[#637083] dark:text-slate-400 font-medium tabular-nums">
                           {emi.paidMonthsCount} / {emi.totalMonths} paid • Remaining: ₹
                           {Number(emi.totalRemainingAmount).toLocaleString('en-IN')}
+                          {emi.overdueMonthsCount > 0 && (
+                            <span className="text-rose-600 dark:text-rose-400 font-bold ml-1.5">
+                              • Overdue ({emi.overdueMonthsCount}): ₹
+                              {(emi.overdueMonthsCount * Number(emi.monthlyAmount)).toLocaleString('en-IN')}
+                            </span>
+                          )}
                         </p>
                       </div>
                     </div>

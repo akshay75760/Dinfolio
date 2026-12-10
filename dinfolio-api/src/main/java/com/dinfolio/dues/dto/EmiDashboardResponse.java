@@ -8,5 +8,6 @@ public record EmiDashboardResponse(
         BigDecimal totalRemainingBalance,
         int activeEmiCount,
         int overdueEmiCount,
+        BigDecimal overdueEmiAmount,
         List<EmiPlanDto> emis
 ) {}
