@@ -189,30 +189,6 @@ public class DueService {
     }
 
     @Transactional
-    public DueEntryDto addAmount(Long userId, Long dueId, RepaymentRequest request) {
-        DueEntry entry = dueEntryRepository.findByIdAndUserId(dueId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
-
-        entry.setAmount(entry.getAmount().add(request.amount()));
-        dueEntryRepository.save(entry);
-
-        LocalDate addDate = request.repaymentDate() != null ? request.repaymentDate() : DateUtil.todayIst();
-        DueRepayment addition = new DueRepayment(
-                dueId,
-                userId,
-                request.amount(),
-                addDate,
-                request.paymentMode(),
-                request.note() != null ? request.note().trim() : null
-        );
-        addition.setRecordType("ADDITION");
-        repaymentRepository.save(addition);
-
-        List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
-        return toDto(entry, updatedReps, DateUtil.todayIst());
-    }
-
-    @Transactional
     public DueEntryDto updateRepayment(Long userId, Long repaymentId, RepaymentRequest request) {
         DueRepayment repayment = repaymentRepository.findByIdAndUserId(repaymentId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Repayment record not found"));
