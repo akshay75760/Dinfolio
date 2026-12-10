@@ -85,6 +85,8 @@ export default function ChartsPage() {
   };
 
   const categorySpend = data?.categorySpend || [];
+  const categoryComparison = data?.categoryComparison || [];
+  const previousMonthTotal = Number(data?.previousMonthTotal || 0);
   const dailyTrend = (data?.dailyTrend || []).map((item) => ({
     ...item,
     displayDate: item.date.substring(8, 10), // Day number "01", "02"...
@@ -450,7 +452,69 @@ export default function ChartsPage() {
           </div>
 
           {/* =========================================================================
-              5. FULL-WIDTH WEEKLY LEARNING COVERAGE (LAST 6 WEEKS)
+              5. FULL-WIDTH MONTH-TO-MONTH CATEGORY COMPARISON
+              ========================================================================= */}
+          <div className="p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#DAE7F0] dark:bg-sky-500/15 flex items-center justify-center">
+                  <BarChart2 className="h-3.5 w-3.5 text-[#2D5F84] dark:text-sky-400" />
+                </div>
+                <h2 className="text-sm sm:text-base font-bold text-[#111923] dark:text-[#F3F7FC]">
+                  Month-to-Month Comparison (Current vs Previous)
+                </h2>
+              </div>
+              <div className="flex items-center gap-3 text-xs font-semibold text-[#435269] dark:text-slate-400">
+                <span>Prev Month: ₹{previousMonthTotal.toLocaleString('en-IN')}</span>
+                <span>•</span>
+                <span>Current: ₹{Number(data?.monthTotal || 0).toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            {!categoryComparison.length ? (
+              <div className="p-8 text-center text-xs text-[#637083] dark:text-slate-500 rounded-[14px] border border-dashed border-[#CCD3DE] dark:border-slate-800">
+                No expense data available to compare months.
+              </div>
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryComparison} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <XAxis
+                      dataKey="category"
+                      stroke={isDark ? '#64748b' : '#637083'}
+                      fontSize={11}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      stroke={isDark ? '#64748b' : '#637083'}
+                      fontSize={11}
+                      tickLine={false}
+                      tickFormatter={(v) => `₹${v}`}
+                    />
+                    <Tooltip
+                      formatter={(val, name) => [
+                        `₹${Number(val).toLocaleString('en-IN')}`,
+                        name === 'currentMonth' ? 'Current Month' : 'Previous Month',
+                      ]}
+                      contentStyle={{
+                        backgroundColor: isDark ? '#0f172a' : '#eff1f5',
+                        borderColor: isDark ? '#334155' : '#ccd3de',
+                        color: isDark ? '#f8fafc' : '#111923',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                      }}
+                    />
+                    <Bar dataKey="previousMonth" name="previousMonth" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="currentMonth" name="currentMonth" fill="#00B98B" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          {/* =========================================================================
+              6. FULL-WIDTH WEEKLY LEARNING COVERAGE (LAST 6 WEEKS)
               ========================================================================= */}
           <div className="p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
             <div className="flex items-center justify-between mb-4">

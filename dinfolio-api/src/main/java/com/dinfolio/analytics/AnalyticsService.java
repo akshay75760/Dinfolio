@@ -178,15 +178,46 @@ public class AnalyticsService {
         // Streaks
         TodayTargetsResponse targetResp = targetService.getTodayTargets(userId, todayIst);
 
+        // Month-to-Month Comparison
+        YearMonth prevYm = ym.minusMonths(1);
+        LocalDate prevStart = prevYm.atDay(1);
+        LocalDate prevEnd = prevYm.atEndOfMonth();
+        BigDecimal previousMonthTotal = expenseRepository.sumAmountByDateRange(userId, prevStart, prevEnd);
+
+        Map<String, BigDecimal> currentCatMap = new LinkedHashMap<>();
+        for (CategorySpendDto dto : categorySpend) {
+            currentCatMap.put(dto.category(), dto.totalAmount());
+        }
+        List<Object[]> rawPrevCategories = expenseRepository.sumAmountByCategoryBetween(userId, prevStart, prevEnd);
+        Map<String, BigDecimal> prevCatMap = new LinkedHashMap<>();
+        for (Object[] row : rawPrevCategories) {
+            Category cat = (Category) row[0];
+            BigDecimal total = (BigDecimal) row[1];
+            prevCatMap.put(cat.name(), total);
+        }
+        Set<String> allCats = new LinkedHashSet<>();
+        allCats.addAll(currentCatMap.keySet());
+        allCats.addAll(prevCatMap.keySet());
+        List<CategoryComparisonDto> categoryComparison = new ArrayList<>();
+        for (String catName : allCats) {
+            categoryComparison.add(new CategoryComparisonDto(
+                    catName,
+                    currentCatMap.getOrDefault(catName, BigDecimal.ZERO),
+                    prevCatMap.getOrDefault(catName, BigDecimal.ZERO)
+            ));
+        }
+
         return new AnalyticsOverviewResponse(
                 ym.toString(),
                 monthTotal,
+                previousMonthTotal,
                 monthlyBudget,
                 budgetUsedPct,
                 dailyAverage,
                 targetResp.currentStreak(),
                 targetResp.bestStreak(),
                 categorySpend,
+                categoryComparison,
                 dailyTrend,
                 targetConsistency,
                 weeklyLearning

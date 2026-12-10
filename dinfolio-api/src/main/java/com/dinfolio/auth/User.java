@@ -24,6 +24,9 @@ public class User {
     @Column(name = "monthly_budget", nullable = false, precision = 10, scale = 2)
     private BigDecimal monthlyBudget = BigDecimal.ZERO;
 
+    @Column(name = "tiffin_rate", precision = 10, scale = 2)
+    private BigDecimal tiffinRate = BigDecimal.valueOf(70);
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -75,6 +78,14 @@ public class User {
 
     public void setMonthlyBudget(BigDecimal monthlyBudget) {
         this.monthlyBudget = monthlyBudget;
+    }
+
+    public BigDecimal getTiffinRate() {
+        return tiffinRate != null ? tiffinRate : BigDecimal.valueOf(70);
+    }
+
+    public void setTiffinRate(BigDecimal tiffinRate) {
+        this.tiffinRate = tiffinRate;
     }
 
     public Instant getCreatedAt() {

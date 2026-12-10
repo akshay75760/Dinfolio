@@ -41,10 +41,32 @@ public class AuthController {
         return ResponseEntity.ok(authService.getCurrentUser(userId));
     }
 
+    @PostMapping("/refresh")
+    @Operation(summary = "Refresh JWT token for another 24 hours if current token is still valid")
+    public ResponseEntity<AuthResponse> refreshToken() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(authService.refreshToken(userId));
+    }
+
     @PatchMapping("/budget")
     @Operation(summary = "Update monthly spending budget limit")
     public ResponseEntity<UserDto> updateBudget(@Valid @RequestBody UpdateBudgetRequest request) {
         Long userId = SecurityUtil.getCurrentUserId();
         return ResponseEntity.ok(authService.updateBudget(userId, request));
+    }
+
+    @PatchMapping("/profile")
+    @Operation(summary = "Update user full name")
+    public ResponseEntity<UserDto> updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(authService.updateProfile(userId, request));
+    }
+
+    @PatchMapping("/password")
+    @Operation(summary = "Change user password")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        authService.changePassword(userId, request);
+        return ResponseEntity.noContent().build();
     }
 }

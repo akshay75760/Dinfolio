@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash  VARCHAR(255) NOT NULL,
     full_name      VARCHAR(100) NOT NULL,
     monthly_budget NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (monthly_budget >= 0),
+    tiffin_rate    NUMERIC(10,2) DEFAULT 70.00,
     created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
@@ -114,11 +115,26 @@ CREATE TABLE IF NOT EXISTS tiffin_entries (
     lunch_received  BOOLEAN NOT NULL DEFAULT FALSE,
     lunch_time      VARCHAR(10),
     lunch_note      VARCHAR(150),
+    lunch_price     NUMERIC(10,2),
     dinner_received BOOLEAN NOT NULL DEFAULT FALSE,
     dinner_time     VARCHAR(10),
     dinner_note     VARCHAR(150),
+    dinner_price    NUMERIC(10,2),
     updated_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_tiffin_user_date UNIQUE (user_id, entry_date)
+);
+
+-- 1.9 Recurring Bills (Fixed monthly bills)
+CREATE TABLE IF NOT EXISTS recurring_bills (
+    id                BIGSERIAL PRIMARY KEY,
+    user_id           BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title             VARCHAR(120) NOT NULL,
+    amount            NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    category          VARCHAR(50) NOT NULL,
+    payment_mode      VARCHAR(30) NOT NULL,
+    due_day           INT NOT NULL DEFAULT 1,
+    last_logged_month VARCHAR(7),
+    created_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
 

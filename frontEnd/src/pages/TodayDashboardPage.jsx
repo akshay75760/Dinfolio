@@ -23,14 +23,32 @@ import {
 import apiClient from '../api/apiClient';
 
 const LOG_TAGS = ['WORK', 'LEARNING', 'HEALTH', 'PERSONAL'];
+const EXPENSE_CATEGORIES = ['FOOD', 'TRAVEL', 'BILLS', 'SHOPPING', 'HEALTH', 'OTHER'];
+const PAYMENT_MODES = ['UPI', 'CASH', 'CARD', 'NETBANKING'];
 
 export default function TodayDashboardPage() {
   const queryClient = useQueryClient();
   const user = JSON.parse(localStorage.getItem('dinfolio_user') || '{}');
 
+  const todayIst = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
   // Quick Activity Log Form State
   const [logSummary, setLogSummary] = useState('');
   const [logTag, setLogTag] = useState('WORK');
+
+  // Quick Expense Modal State
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [expAmount, setExpAmount] = useState('');
+  const [expCategory, setExpCategory] = useState('FOOD');
+  const [expPaymentMode, setExpPaymentMode] = useState('UPI');
+  const [expNote, setExpNote] = useState('');
+  const [expDate, setExpDate] = useState(todayIst);
+  const [expError, setExpError] = useState('');
 
   // Budget Modal State
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
@@ -88,6 +106,42 @@ export default function TodayDashboardPage() {
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'today'] });
     },
   });
+
+  // Quick Expense Mutation
+  const createExpenseMutation = useMutation({
+    mutationFn: async (payload) => {
+      return apiClient.post('/api/v1/expenses', payload);
+    },
+    onSuccess: () => {
+      setExpAmount('');
+      setExpNote('');
+      setExpError('');
+      setIsExpenseModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (err) => {
+      setExpError(err.response?.data?.detail || 'Failed to log expense.');
+    },
+  });
+
+  const handleSaveExpense = (e) => {
+    e.preventDefault();
+    setExpError('');
+    const parsed = parseFloat(expAmount);
+    if (isNaN(parsed) || parsed <= 0) {
+      setExpError('Please enter a valid amount greater than 0.');
+      return;
+    }
+    createExpenseMutation.mutate({
+      amount: parsed,
+      category: expCategory,
+      paymentMode: expPaymentMode,
+      note: expNote.trim(),
+      spentDate: expDate,
+    });
+  };
 
   // Update Budget Mutation
   const updateBudgetMutation = useMutation({
@@ -191,13 +245,17 @@ export default function TodayDashboardPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <NavLink
-            to="/expenses"
+          <button
+            type="button"
+            onClick={() => {
+              setExpError('');
+              setIsExpenseModalOpen(true);
+            }}
             className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
           >
             <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
             <span>+ Log Expense</span>
-          </NavLink>
+          </button>
         </div>
       </div>
 
@@ -681,6 +739,140 @@ export default function TodayDashboardPage() {
                   className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
                 >
                   Save Budget
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          QUICK LOG EXPENSE MODAL (ON TODAY PAGE)
+          ========================================================================= */}
+      {isExpenseModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-[#111923] dark:text-white">
+                Quick Log Expense
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsExpenseModalOpen(false)}
+                className="text-[#637083] hover:text-[#111923] p-1 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {expError && (
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{expError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveExpense} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Amount (₹) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  autoFocus
+                  value={expAmount}
+                  onChange={(e) => setExpAmount(e.target.value)}
+                  placeholder="e.g. 250.00"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2.5 px-3.5 text-sm font-semibold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Category *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setExpCategory(c)}
+                      className={`py-2 px-2 text-xs font-bold rounded-[11px] border transition cursor-pointer ${
+                        expCategory === c
+                          ? 'bg-[#00B98B] text-[#071C17] border-[#00B98B] shadow-sm'
+                          : 'bg-[#E3E7ED] dark:bg-slate-950 text-[#435269] dark:text-slate-400 border-[#CCD3DE] dark:border-slate-800'
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Payment Mode *
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {PAYMENT_MODES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setExpPaymentMode(m)}
+                      className={`py-2 px-1 text-[11px] font-bold rounded-[11px] border transition cursor-pointer ${
+                        expPaymentMode === m
+                          ? 'bg-[#111317] text-white dark:bg-teal-500 dark:text-slate-950 border-[#111317]'
+                          : 'bg-[#E3E7ED] dark:bg-slate-950 text-[#435269] dark:text-slate-400 border-[#CCD3DE] dark:border-slate-800'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Date (IST)
+                  </label>
+                  <input
+                    type="date"
+                    value={expDate}
+                    onChange={(e) => setExpDate(e.target.value)}
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs font-semibold text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Note
+                  </label>
+                  <input
+                    type="text"
+                    value={expNote}
+                    onChange={(e) => setExpNote(e.target.value)}
+                    placeholder="e.g. Lunch"
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsExpenseModalOpen(false)}
+                  className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-[#E8EBF0] dark:bg-slate-800 text-[#435269] dark:text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createExpenseMutation.isPending}
+                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
+                >
+                  {createExpenseMutation.isPending ? 'Saving...' : 'Save Expense'}
                 </button>
               </div>
             </form>

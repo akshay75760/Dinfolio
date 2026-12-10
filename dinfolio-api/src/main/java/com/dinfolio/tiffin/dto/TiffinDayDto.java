@@ -1,5 +1,6 @@
 package com.dinfolio.tiffin.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record TiffinDayDto(
@@ -7,7 +8,9 @@ public record TiffinDayDto(
         boolean lunchReceived,
         String lunchTime,
         String lunchNote,
+        BigDecimal lunchPrice,
         boolean dinnerReceived,
         String dinnerTime,
-        String dinnerNote
+        String dinnerNote,
+        BigDecimal dinnerPrice
 ) {}

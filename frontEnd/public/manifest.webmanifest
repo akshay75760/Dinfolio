@@ -1,0 +1,17 @@
+{
+  "name": "Dinfolio — Personal Life OS",
+  "short_name": "Dinfolio",
+  "description": "Zero-cost, privacy-first daily expense, habit, learning, and tiffin tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#D9DEE7",
+  "theme_color": "#00B98B",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.dinfolio.tiffin;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -30,6 +31,9 @@ public class TiffinEntry {
     @Column(name = "lunch_note", length = 150)
     private String lunchNote;
 
+    @Column(name = "lunch_price", precision = 10, scale = 2)
+    private BigDecimal lunchPrice;
+
     @Column(name = "dinner_received", nullable = false)
     private boolean dinnerReceived = false;
 
@@ -38,6 +42,9 @@ public class TiffinEntry {
 
     @Column(name = "dinner_note", length = 150)
     private String dinnerNote;
+
+    @Column(name = "dinner_price", precision = 10, scale = 2)
+    private BigDecimal dinnerPrice;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
@@ -77,6 +84,12 @@ public class TiffinEntry {
         this.updatedAt = Instant.now();
     }
 
+    public BigDecimal getLunchPrice() { return lunchPrice; }
+    public void setLunchPrice(BigDecimal lunchPrice) {
+        this.lunchPrice = lunchPrice;
+        this.updatedAt = Instant.now();
+    }
+
     public boolean isDinnerReceived() { return dinnerReceived; }
     public void setDinnerReceived(boolean dinnerReceived) {
         this.dinnerReceived = dinnerReceived;
@@ -92,6 +105,12 @@ public class TiffinEntry {
     public String getDinnerNote() { return dinnerNote; }
     public void setDinnerNote(String dinnerNote) {
         this.dinnerNote = dinnerNote;
+        this.updatedAt = Instant.now();
+    }
+
+    public BigDecimal getDinnerPrice() { return dinnerPrice; }
+    public void setDinnerPrice(BigDecimal dinnerPrice) {
+        this.dinnerPrice = dinnerPrice;
         this.updatedAt = Instant.now();
     }
 

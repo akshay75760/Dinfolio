@@ -12,6 +12,8 @@ import {
   CreditCard,
   Tag,
   ArrowUpRight,
+  Search,
+  Repeat,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -35,8 +37,19 @@ export default function ExpensesPage() {
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState(null);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [isBillModalOpen, setIsBillModalOpen] = useState(false);
+
+  // Recurring Bill Form State
+  const [billTitle, setBillTitle] = useState('');
+  const [billAmount, setBillAmount] = useState('');
+  const [billCategory, setBillCategory] = useState('BILLS');
+  const [billPaymentMode, setBillPaymentMode] = useState('UPI');
+  const [billDueDay, setBillDueDay] = useState('1');
+  const [billError, setBillError] = useState('');
 
   // Form State
   const [amount, setAmount] = useState('');
@@ -88,10 +101,12 @@ export default function ExpensesPage() {
       localStorage.removeItem('dinfolio_draft_expense');
       setAmount('');
       setNote('');
+      setEditingExpense(null);
       setIsModalOpen(false);
       setFormError('');
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (err) => {
       localStorage.setItem(
@@ -99,6 +114,26 @@ export default function ExpensesPage() {
         JSON.stringify({ amount, category, paymentMode, note, spentDate })
       );
       setFormError(err.response?.data?.detail || 'Failed to record expense. Draft saved locally.');
+    },
+  });
+
+  // Update Expense Mutation
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }) => {
+      return apiClient.put(`/api/v1/expenses/${id}`, payload);
+    },
+    onSuccess: () => {
+      setAmount('');
+      setNote('');
+      setEditingExpense(null);
+      setIsModalOpen(false);
+      setFormError('');
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (err) => {
+      setFormError(err.response?.data?.detail || 'Failed to update expense.');
     },
   });
 
@@ -110,6 +145,57 @@ export default function ExpensesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+  });
+
+  // Recurring Bills Queries & Mutations
+  const { data: recurringBills = [] } = useQuery({
+    queryKey: ['recurring-bills', selectedMonth],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/recurring-bills', {
+        params: { month: selectedMonth },
+      });
+      return res.data;
+    },
+  });
+
+  const createBillMutation = useMutation({
+    mutationFn: async (payload) => {
+      return apiClient.post('/api/v1/recurring-bills', payload);
+    },
+    onSuccess: () => {
+      setBillTitle('');
+      setBillAmount('');
+      setBillError('');
+      setIsBillModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['recurring-bills'] });
+    },
+    onError: (err) => {
+      setBillError(err.response?.data?.detail || 'Failed to add recurring bill.');
+    },
+  });
+
+  const logBillMutation = useMutation({
+    mutationFn: async (id) => {
+      return apiClient.post(`/api/v1/recurring-bills/${id}/log`, null, {
+        params: { month: selectedMonth },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recurring-bills'] });
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+  });
+
+  const deleteBillMutation = useMutation({
+    mutationFn: async (id) => {
+      return apiClient.delete(`/api/v1/recurring-bills/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recurring-bills'] });
     },
   });
 
@@ -133,6 +219,28 @@ export default function ExpensesPage() {
     },
   });
 
+  const openNewExpenseModal = () => {
+    setEditingExpense(null);
+    setAmount('');
+    setCategory('FOOD');
+    setPaymentMode('UPI');
+    setNote('');
+    setSpentDate(todayIst);
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
+  const openEditExpenseModal = (item) => {
+    setEditingExpense(item);
+    setAmount(String(item.amount));
+    setCategory(item.category || 'FOOD');
+    setPaymentMode(item.paymentMode || 'UPI');
+    setNote(item.note || '');
+    setSpentDate(item.spentDate || todayIst);
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
   const handleSubmitExpense = (e) => {
     e.preventDefault();
     setFormError('');
@@ -141,12 +249,34 @@ export default function ExpensesPage() {
       setFormError('Please enter a valid amount greater than 0.');
       return;
     }
-    createMutation.mutate({
+    const payload = {
       amount: parsedAmount,
       category,
       paymentMode,
       note: note.trim(),
       spentDate,
+    };
+    if (editingExpense) {
+      updateMutation.mutate({ id: editingExpense.id, payload });
+    } else {
+      createMutation.mutate(payload);
+    }
+  };
+
+  const handleSaveBill = (e) => {
+    e.preventDefault();
+    setBillError('');
+    const parsed = parseFloat(billAmount);
+    if (!billTitle.trim() || isNaN(parsed) || parsed <= 0) {
+      setBillError('Enter a valid bill title and amount.');
+      return;
+    }
+    createBillMutation.mutate({
+      title: billTitle.trim(),
+      amount: parsed,
+      category: billCategory,
+      paymentMode: billPaymentMode,
+      dueDay: parseInt(billDueDay, 10) || 1,
     });
   };
 
@@ -160,11 +290,22 @@ export default function ExpensesPage() {
     updateBudgetMutation.mutate(parsed);
   };
 
-  const expenses = Array.isArray(data?.items)
+  const rawExpenses = Array.isArray(data?.items)
     ? data.items
     : Array.isArray(data?.expenses)
     ? data.expenses
     : [];
+  const expenses = searchQuery.trim()
+    ? rawExpenses.filter((item) => {
+        const q = searchQuery.trim().toLowerCase();
+        return (
+          (item.note || '').toLowerCase().includes(q) ||
+          (item.category || '').toLowerCase().includes(q) ||
+          (item.paymentMode || '').toLowerCase().includes(q) ||
+          String(item.amount).includes(q)
+        );
+      })
+    : rawExpenses;
   const monthTotal = Number(data?.monthTotal || 0);
   const overallMonthTotal = Number(data?.overallMonthTotal ?? data?.monthTotal ?? 0);
   const weekTotal = Number(data?.weekTotal || 0);
@@ -214,7 +355,7 @@ export default function ExpensesPage() {
           {/* Primary CTA: Emerald + Log Expense */}
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={openNewExpenseModal}
             className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
           >
             <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
@@ -328,26 +469,39 @@ export default function ExpensesPage() {
       </div>
 
       {/* =========================================================================
-          3. CATEGORY FILTER CHIPS
+          3. CATEGORY FILTER CHIPS & SEARCH
           ========================================================================= */}
-      <div className="p-3.5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-2 overflow-x-auto">
-        <span className="text-xs font-bold text-[#435269] dark:text-[#91A8BF] pl-2 pr-1 shrink-0 flex items-center gap-1">
-          <Tag className="h-3.5 w-3.5" /> Category:
-        </span>
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition cursor-pointer shrink-0 ${
-              selectedCategory === cat
-                ? 'bg-[#CDEFE4] text-[#006C60] border border-[#00B98B]/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40 shadow-sm'
-                : 'bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-400 border border-[#CCD3DE] dark:border-slate-700 hover:text-[#111923]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+      <div className="p-3.5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+          <span className="text-xs font-bold text-[#435269] dark:text-[#91A8BF] pl-2 pr-1 shrink-0 flex items-center gap-1">
+            <Tag className="h-3.5 w-3.5" /> Category:
+          </span>
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1.5 text-xs font-bold rounded-[10px] transition cursor-pointer shrink-0 ${
+                selectedCategory === cat
+                  ? 'bg-[#CDEFE4] text-[#006C60] border border-[#00B98B]/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40 shadow-sm'
+                  : 'bg-[#E3E7ED] dark:bg-slate-800 text-[#435269] dark:text-slate-400 border border-[#CCD3DE] dark:border-slate-700 hover:text-[#111923]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full lg:w-64 shrink-0">
+          <Search className="h-3.5 w-3.5 text-[#637083] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search note, mode, amount..."
+            className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-[10px] pl-8 pr-3 py-1.5 text-xs text-[#111923] dark:text-white placeholder-[#637083] focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+          />
+        </div>
       </div>
 
       {/* =========================================================================
@@ -415,10 +569,18 @@ export default function ExpensesPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                  <span className="text-sm font-black text-[#111923] dark:text-white tracking-tight">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-sm font-black text-[#111923] dark:text-white tracking-tight mr-2">
                     ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => openEditExpenseModal(item)}
+                    className="p-1.5 text-[#637083] hover:text-[#008F7B] hover:bg-[#DCEBE6] dark:hover:bg-emerald-500/15 rounded-lg transition cursor-pointer"
+                    title="Edit entry"
+                  >
+                    <Edit2 className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => deleteMutation.mutate(item.id)}
@@ -426,6 +588,87 @@ export default function ExpensesPage() {
                     title="Delete entry"
                   >
                     <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* =========================================================================
+          5. RECURRING MONTHLY BILLS (1-TAP LOG)
+          ========================================================================= */}
+      <div className="p-6 sm:p-7 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#DAE7F0] dark:bg-sky-500/15 flex items-center justify-center">
+              <Repeat className="h-4 w-4 text-[#2D5F84] dark:text-sky-400" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                Recurring Monthly Bills
+              </h2>
+              <p className="text-xs text-[#435269] dark:text-[#91A8BF]">
+                Fixed bills (rent, Wi-Fi, subscriptions) — 1-tap log for {selectedMonth}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setBillError('');
+              setIsBillModalOpen(true);
+            }}
+            className="bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs px-3.5 py-2 rounded-[10px] flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Recurring Bill</span>
+          </button>
+        </div>
+
+        {recurringBills.length === 0 ? (
+          <div className="py-8 text-center text-xs text-[#5E6B7C] dark:text-slate-400 border border-dashed border-[#CCD3DE] dark:border-slate-800 rounded-xl">
+            No recurring bills saved yet. Add rent, Wi-Fi, or subscriptions for 1-tap monthly logging.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {recurringBills.map((bill) => (
+              <div
+                key={bill.id}
+                className="p-4 rounded-[14px] bg-[#E3E7ED]/70 dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#111923] dark:text-white truncate">
+                    {bill.title}
+                  </p>
+                  <p className="text-[11px] text-[#435269] dark:text-slate-400 mt-0.5 font-medium">
+                    ₹{Number(bill.amount).toLocaleString('en-IN')} • {bill.category} • Day {bill.dueDay}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {bill.loggedThisMonth ? (
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#CDEFE4] text-[#006C60] flex items-center gap-1">
+                      <Check className="h-3 w-3" /> Logged
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => logBillMutation.mutate(bill.id)}
+                      disabled={logBillMutation.isPending}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#00B98B] hover:bg-[#059669] text-[#071C17] cursor-pointer"
+                    >
+                      Log Now
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => deleteBillMutation.mutate(bill.id)}
+                    className="p-1.5 text-[#637083] hover:text-rose-500 rounded-lg cursor-pointer"
+                    title="Delete recurring bill"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -446,7 +689,7 @@ export default function ExpensesPage() {
                   <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
                 </div>
                 <h3 className="text-base font-bold text-[#111923] dark:text-white">
-                  Record New Expense
+                  {editingExpense ? 'Edit Expense' : 'Record New Expense'}
                 </h3>
               </div>
               <button
@@ -564,10 +807,14 @@ export default function ExpensesPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending}
+                  disabled={createMutation.isPending || updateMutation.isPending}
                   className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
                 >
-                  {createMutation.isPending ? 'Saving...' : 'Save Expense'}
+                  {createMutation.isPending || updateMutation.isPending
+                    ? 'Saving...'
+                    : editingExpense
+                    ? 'Update Expense'
+                    : 'Save Expense'}
                 </button>
               </div>
             </form>
@@ -631,6 +878,130 @@ export default function ExpensesPage() {
                   className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm"
                 >
                   Save Budget
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          ADD RECURRING BILL MODAL
+          ========================================================================= */}
+      {isBillModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-[#111923] dark:text-white">
+                Add Recurring Monthly Bill
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsBillModalOpen(false)}
+                className="text-[#637083] hover:text-[#111923] p-1 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {billError && (
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{billError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveBill} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                  Bill Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={billTitle}
+                  onChange={(e) => setBillTitle(e.target.value)}
+                  placeholder="e.g. Room Rent, Fiber Wi-Fi, Netflix"
+                  className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Amount (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={billAmount}
+                    onChange={(e) => setBillAmount(e.target.value)}
+                    placeholder="e.g. 8500"
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Due Day (1–31)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={billDueDay}
+                    onChange={(e) => setBillDueDay(e.target.value)}
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Category
+                  </label>
+                  <select
+                    value={billCategory}
+                    onChange={(e) => setBillCategory(e.target.value)}
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs font-semibold text-[#111923] dark:text-white"
+                  >
+                    {CATEGORIES.filter((c) => c !== 'ALL').map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#111923] dark:text-slate-300 mb-1.5">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={billPaymentMode}
+                    onChange={(e) => setBillPaymentMode(e.target.value)}
+                    className="w-full bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs font-semibold text-[#111923] dark:text-white"
+                  >
+                    {PAYMENT_MODES.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBillModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#E8EBF0] dark:bg-slate-800 text-[#435269] dark:text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createBillMutation.isPending}
+                  className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] shadow-sm cursor-pointer"
+                >
+                  {createBillMutation.isPending ? 'Saving...' : 'Save Bill'}
                 </button>
               </div>
             </form>

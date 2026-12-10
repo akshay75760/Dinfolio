@@ -9,6 +9,9 @@ import {
   Check,
   Clock,
   CalendarDays,
+  Download,
+  IndianRupee,
+  Edit2,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -31,6 +34,9 @@ export default function TiffinPage() {
   }).format(new Date());
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [downloading, setDownloading] = useState(false);
+  const [isEditingRate, setIsEditingRate] = useState(false);
+  const [rateInput, setRateInput] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['tiffin', selectedMonth],
@@ -41,6 +47,40 @@ export default function TiffinPage() {
       return res.data;
     },
   });
+
+  const updateRateMutation = useMutation({
+    mutationFn: async (rateVal) => {
+      const res = await apiClient.patch('/api/v1/tiffin/rate', { rate: rateVal });
+      return res.data;
+    },
+    onSuccess: () => {
+      setIsEditingRate(false);
+      queryClient.invalidateQueries({ queryKey: ['tiffin'] });
+    },
+  });
+
+  const handleExportCsv = async () => {
+    try {
+      setDownloading(true);
+      const res = await apiClient.get('/api/v1/tiffin/export', {
+        params: { month: selectedMonth },
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `dinfolio_tiffin_${selectedMonth}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert('Failed to export tiffin CSV');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const toggleMutation = useMutation({
     mutationFn: async (payload) => {
@@ -59,6 +99,8 @@ export default function TiffinPage() {
           hour12: false,
         }).format(new Date());
 
+        const defaultRate = Number(prevData.mealRate ?? 70);
+
         const updatedDays = prevData.days.map((day) => {
           if (day.date !== payload.date) return day;
 
@@ -76,6 +118,11 @@ export default function TiffinPage() {
                   ? payload.note
                   : day.lunchNote
                 : null,
+              lunchPrice: nextReceived
+                ? payload.price !== undefined
+                  ? payload.price
+                  : day.lunchPrice ?? defaultRate
+                : null,
             };
           } else {
             const nextReceived =
@@ -91,6 +138,11 @@ export default function TiffinPage() {
                   ? payload.note
                   : day.dinnerNote
                 : null,
+              dinnerPrice: nextReceived
+                ? payload.price !== undefined
+                  ? payload.price
+                  : day.dinnerPrice ?? defaultRate
+                : null,
             };
           }
         });
@@ -100,6 +152,11 @@ export default function TiffinPage() {
         const daysWithMeals = updatedDays.filter(
           (d) => d.lunchReceived || d.dinnerReceived
         ).length;
+        const estimatedBill = updatedDays.reduce((sum, d) => {
+          const lp = d.lunchReceived ? Number(d.lunchPrice ?? defaultRate) : 0;
+          const dp = d.dinnerReceived ? Number(d.dinnerPrice ?? defaultRate) : 0;
+          return sum + lp + dp;
+        }, 0);
 
         queryClient.setQueryData(['tiffin', selectedMonth], {
           ...prevData,
@@ -107,6 +164,7 @@ export default function TiffinPage() {
           totalDinner,
           totalMeals: totalLunch + totalDinner,
           daysWithMeals,
+          estimatedBill,
           days: updatedDays,
         });
       }
@@ -128,6 +186,8 @@ export default function TiffinPage() {
   const totalDinner = data?.totalDinner || 0;
   const totalMeals = data?.totalMeals || 0;
   const daysWithMeals = data?.daysWithMeals || 0;
+  const mealRate = Number(data?.mealRate ?? 70);
+  const estimatedBill = Number(data?.estimatedBill ?? totalMeals * mealRate);
 
   const formatDayLabel = (isoDate) => {
     const [y, m, d] = isoDate.split('-').map(Number);
@@ -173,20 +233,29 @@ export default function TiffinPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
             className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
           />
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={downloading}
+            className="bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="h-4 w-4 shrink-0 text-white" />
+            <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
         </div>
       </div>
 
       {/* =========================================================================
-          2. FOUR SUMMARY KPI CARDS
+          2. FIVE SUMMARY KPI CARDS (INCLUDING MONTHLY BILL CALCULATOR)
           ========================================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none">
           <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
             Total Tiffins ({selectedMonth})
@@ -195,7 +264,7 @@ export default function TiffinPage() {
             {totalMeals}
           </p>
           <p className="text-[11px] text-[#637083] dark:text-slate-400 mt-1.5 font-medium">
-            Lunch + Dinner combined
+            {daysWithMeals} / {days.length} active days
           </p>
         </div>
 
@@ -227,21 +296,59 @@ export default function TiffinPage() {
           </div>
         </div>
 
-        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none flex items-center gap-3.5">
-          <div className="h-11 w-11 rounded-xl bg-[#DCEBE6] dark:bg-emerald-500/15 border border-[#00B98B]/30 flex items-center justify-center text-[#245D51] dark:text-emerald-400 shrink-0">
-            <CalendarDays className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF]">
-              Active Days
+        <div className="p-5 rounded-[18px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.03)] dark:shadow-none col-span-2 lg:col-span-2 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-[#435269] dark:text-[#91A8BF] flex items-center gap-1.5">
+              <IndianRupee className="h-3.5 w-3.5 text-[#008F7B] dark:text-emerald-400" />
+              <span>Estimated Monthly Bill</span>
             </p>
-            <p className="text-xl sm:text-2xl font-extrabold text-[#111923] dark:text-[#F3F7FC] mt-0.5 tabular-nums">
-              {daysWithMeals}{' '}
-              <span className="text-xs font-semibold text-[#637083] dark:text-slate-400">
-                / {days.length}
-              </span>
-            </p>
+            {!isEditingRate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setRateInput(String(mealRate));
+                  setIsEditingRate(true);
+                }}
+                className="text-[11px] font-bold text-[#008F7B] dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Edit2 className="h-3 w-3" />
+                <span>₹{mealRate}/meal</span>
+              </button>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const parsed = parseFloat(rateInput);
+                  if (!isNaN(parsed) && parsed >= 0) {
+                    updateRateMutation.mutate(parsed);
+                  }
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={rateInput}
+                  onChange={(e) => setRateInput(e.target.value)}
+                  className="w-20 bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-[#111923] dark:text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={updateRateMutation.isPending}
+                  className="px-2 py-1 rounded-lg bg-[#00B98B] text-[#071C17] text-[11px] font-bold cursor-pointer"
+                >
+                  Save
+                </button>
+              </form>
+            )}
           </div>
+          <p className="text-2xl sm:text-3xl font-black text-[#111923] dark:text-[#F3F7FC] mt-1 tabular-nums">
+            ₹{estimatedBill.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          </p>
+          <p className="text-[11px] text-[#637083] dark:text-slate-400 mt-1 font-medium">
+            {totalMeals} meals × ₹{mealRate} base rate (extra items noted below)
+          </p>
         </div>
       </div>
 
@@ -348,7 +455,34 @@ export default function TiffinPage() {
                         </button>
 
                         {day.lunchReceived && (
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-0.5 bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-1.5 py-1">
+                              <span className="text-[11px] font-bold text-[#637083] dark:text-slate-400">₹</span>
+                              <input
+                                key={`lunch-price-${day.date}-${day.lunchPrice ?? mealRate}`}
+                                type="number"
+                                min="0"
+                                step="1"
+                                defaultValue={day.lunchPrice ?? mealRate}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  const current = Number(day.lunchPrice ?? mealRate);
+                                  if (!isNaN(val) && val >= 0 && val !== current) {
+                                    toggleMutation.mutate({
+                                      date: day.date,
+                                      mealType: 'LUNCH',
+                                      received: true,
+                                      price: val,
+                                    });
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                aria-label={`Lunch price for ${day.date}`}
+                                className="w-12 bg-transparent text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none tabular-nums"
+                              />
+                            </div>
                             <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
                             <input
                               type="time"
@@ -436,7 +570,34 @@ export default function TiffinPage() {
                         </button>
 
                         {day.dinnerReceived && (
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-0.5 bg-white/90 dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-700 rounded-lg px-1.5 py-1">
+                              <span className="text-[11px] font-bold text-[#637083] dark:text-slate-400">₹</span>
+                              <input
+                                key={`dinner-price-${day.date}-${day.dinnerPrice ?? mealRate}`}
+                                type="number"
+                                min="0"
+                                step="1"
+                                defaultValue={day.dinnerPrice ?? mealRate}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  const current = Number(day.dinnerPrice ?? mealRate);
+                                  if (!isNaN(val) && val >= 0 && val !== current) {
+                                    toggleMutation.mutate({
+                                      date: day.date,
+                                      mealType: 'DINNER',
+                                      received: true,
+                                      price: val,
+                                    });
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                aria-label={`Dinner price for ${day.date}`}
+                                className="w-12 bg-transparent text-[11px] font-bold text-[#111923] dark:text-white focus:outline-none tabular-nums"
+                              />
+                            </div>
                             <Clock className="h-3 w-3 text-[#435269] dark:text-slate-400" />
                             <input
                               type="time"
