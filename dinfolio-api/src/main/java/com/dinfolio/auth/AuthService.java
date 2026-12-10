@@ -88,7 +88,8 @@ public class AuthService {
                 user.getId(),
                 user.getEmail(),
                 user.getFullName(),
-                monthlyBudget.getAmount()
+                monthlyBudget.getAmount(),
+                user.isDuesUnlocked()
         );
     }
 
@@ -127,12 +128,25 @@ public class AuthService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public UserDto unlockDues(Long userId, UnlockDuesRequest request) {
+        if (!"Nothing".equals(request.key().trim())) {
+            throw new IllegalArgumentException("Invalid feature key.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setDuesUnlocked(true);
+        user = userRepository.save(user);
+        return toDto(user);
+    }
+
     public UserDto toDto(User user) {
         return new UserDto(
                 user.getId(),
                 user.getEmail(),
                 user.getFullName(),
-                user.getMonthlyBudget()
+                user.getMonthlyBudget(),
+                user.isDuesUnlocked()
         );
     }
 }

@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name      VARCHAR(100) NOT NULL,
     monthly_budget NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (monthly_budget >= 0),
     tiffin_rate    NUMERIC(10,2) DEFAULT 70.00,
+    dues_unlocked  BOOLEAN DEFAULT FALSE,
     created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
@@ -135,6 +136,58 @@ CREATE TABLE IF NOT EXISTS recurring_bills (
     due_day           INT NOT NULL DEFAULT 1,
     last_logged_month VARCHAR(7),
     created_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- 1.10 Dues & Repayments (Isolated from Expenses)
+CREATE TABLE IF NOT EXISTS dues (
+    id               BIGSERIAL PRIMARY KEY,
+    user_id          BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type             VARCHAR(20) NOT NULL, -- TO_PAY, TO_RECEIVE
+    person_name      VARCHAR(120) NOT NULL,
+    amount           NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    transaction_date DATE NOT NULL,
+    due_date         DATE,
+    payment_mode     VARCHAR(30) NOT NULL,
+    description      VARCHAR(255),
+    created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_dues_user_date ON dues(user_id, transaction_date DESC);
+
+CREATE TABLE IF NOT EXISTS due_repayments (
+    id             BIGSERIAL PRIMARY KEY,
+    due_id         BIGINT NOT NULL REFERENCES dues(id) ON DELETE CASCADE,
+    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount         NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    repayment_date DATE NOT NULL,
+    payment_mode   VARCHAR(30) NOT NULL,
+    note           VARCHAR(255),
+    created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_due_repayments_due ON due_repayments(due_id, repayment_date DESC);
+
+-- 1.11 EMI Plans & Monthly Payments (Isolated from Expenses)
+CREATE TABLE IF NOT EXISTS emi_plans (
+    id             BIGSERIAL PRIMARY KEY,
+    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title          VARCHAR(120) NOT NULL,
+    monthly_amount NUMERIC(10,2) NOT NULL CHECK (monthly_amount > 0),
+    start_month    VARCHAR(7) NOT NULL, -- YYYY-MM
+    total_months   INT NOT NULL CHECK (total_months > 0),
+    due_day        INT NOT NULL DEFAULT 5,
+    payment_mode   VARCHAR(30) NOT NULL,
+    description    VARCHAR(255),
+    created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS emi_payments (
+    id         BIGSERIAL PRIMARY KEY,
+    emi_id     BIGINT NOT NULL REFERENCES emi_plans(id) ON DELETE CASCADE,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    paid_month VARCHAR(7) NOT NULL,
+    paid_date  DATE NOT NULL,
+    amount     NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_emi_payment_month UNIQUE (emi_id, paid_month)
 );
 
 

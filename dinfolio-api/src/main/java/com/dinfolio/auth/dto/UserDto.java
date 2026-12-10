@@ -6,5 +6,6 @@ public record UserDto(
         Long id,
         String email,
         String fullName,
-        BigDecimal monthlyBudget
+        BigDecimal monthlyBudget,
+        boolean duesUnlocked
 ) {}

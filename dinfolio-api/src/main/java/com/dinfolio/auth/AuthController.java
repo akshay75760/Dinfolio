@@ -69,4 +69,11 @@ public class AuthController {
         authService.changePassword(userId, request);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/unlock-dues")
+    @Operation(summary = "Unlock the Dues module permanently with the feature key")
+    public ResponseEntity<UserDto> unlockDues(@Valid @RequestBody UnlockDuesRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(authService.unlockDues(userId, request));
+    }
 }

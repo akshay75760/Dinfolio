@@ -27,6 +27,9 @@ public class User {
     @Column(name = "tiffin_rate", precision = 10, scale = 2)
     private BigDecimal tiffinRate = BigDecimal.valueOf(70);
 
+    @Column(name = "dues_unlocked")
+    private Boolean duesUnlocked = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -86,6 +89,14 @@ public class User {
 
     public void setTiffinRate(BigDecimal tiffinRate) {
         this.tiffinRate = tiffinRate;
+    }
+
+    public boolean isDuesUnlocked() {
+        return Boolean.TRUE.equals(duesUnlocked);
+    }
+
+    public void setDuesUnlocked(boolean duesUnlocked) {
+        this.duesUnlocked = duesUnlocked;
     }
 
     public Instant getCreatedAt() {
