@@ -1,33 +1,20 @@
 import { useState, useEffect } from 'react';
-import apiClient from '../api/apiClient';
+import { networkManager } from '../offline/NetworkManager';
 
 export function useHealthWakeup() {
-  const [status, setStatus] = useState('checking'); // 'checking' | 'ready' | 'waking'
+  const [netState, setNetState] = useState(() => networkManager.getState());
 
   useEffect(() => {
-    let isMounted = true;
-    const timeout = setTimeout(() => {
-      if (isMounted && status === 'checking') {
-        setStatus('waking');
-      }
-    }, 1500);
-
-    apiClient.get('/api/v1/health')
-      .then(() => {
-        if (isMounted) setStatus('ready');
-      })
-      .catch(() => {
-        if (isMounted) setStatus('waking');
-      })
-      .finally(() => {
-        clearTimeout(timeout);
-      });
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timeout);
-    };
+    networkManager.init();
+    return networkManager.subscribe((next) => setNetState(next));
   }, []);
 
-  return { status, isWaking: status === 'waking' };
+  const mappedStatus =
+    netState === 'ONLINE' ? 'ready' : netState === 'OFFLINE' ? 'offline' : 'waking';
+
+  return {
+    status: mappedStatus,
+    isWaking: netState === 'CONNECTING' || netState === 'CHECKING',
+    isOffline: netState === 'OFFLINE',
+  };
 }

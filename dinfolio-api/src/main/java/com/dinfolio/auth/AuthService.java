@@ -4,6 +4,8 @@ import com.dinfolio.auth.dto.*;
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.expense.MonthlyBudget;
 import com.dinfolio.expense.MonthlyBudgetRepository;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -20,6 +22,7 @@ public class AuthService {
     private final MonthlyBudgetRepository monthlyBudgetRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final SyncChangeRecorder syncChangeRecorder;
     private final boolean allowSignup;
 
     public AuthService(
@@ -27,12 +30,14 @@ public class AuthService {
             MonthlyBudgetRepository monthlyBudgetRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
+            SyncChangeRecorder syncChangeRecorder,
             @Value("${app.allow-signup:true}") boolean allowSignup
     ) {
         this.userRepository = userRepository;
         this.monthlyBudgetRepository = monthlyBudgetRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.syncChangeRecorder = syncChangeRecorder;
         this.allowSignup = allowSignup;
     }
 
@@ -81,8 +86,12 @@ public class AuthService {
         MonthlyBudget monthlyBudget = monthlyBudgetRepository
                 .findByUserIdAndBudgetMonth(userId, budgetMonth)
                 .orElseGet(() -> new MonthlyBudget(userId, budgetMonth, request.monthlyBudget()));
+        if (monthlyBudget.getId() != null) {
+            monthlyBudget.bumpVersion();
+        }
         monthlyBudget.setAmount(request.monthlyBudget());
-        monthlyBudgetRepository.save(monthlyBudget);
+        monthlyBudget = monthlyBudgetRepository.save(monthlyBudget);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.MONTHLY_BUDGET, monthlyBudget.getId(), monthlyBudget.getVersion());
 
         return new UserDto(
                 user.getId(),
@@ -113,7 +122,9 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.setFullName(request.fullName().trim());
+        user.bumpVersion();
         user = userRepository.save(user);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.USER_PREFERENCE, user.getId(), user.getVersion());
         return toDto(user);
     }
 
@@ -136,7 +147,9 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.setDuesUnlocked(true);
+        user.bumpVersion();
         user = userRepository.save(user);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.USER_PREFERENCE, user.getId(), user.getVersion());
         return toDto(user);
     }
 

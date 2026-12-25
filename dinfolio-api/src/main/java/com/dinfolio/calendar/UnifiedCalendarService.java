@@ -13,6 +13,8 @@ import com.dinfolio.learning.LearningStatus;
 import com.dinfolio.learning.WeeklyLearningItem;
 import com.dinfolio.learning.WeeklyLearningItemRepository;
 import com.dinfolio.savings.*;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import com.dinfolio.target.DailyTarget;
 import com.dinfolio.target.DailyTargetRepository;
 import com.dinfolio.target.TargetCompletion;
@@ -43,6 +45,7 @@ public class UnifiedCalendarService {
     private final SavingsTransactionRepository savingsTransactionRepository;
     private final DailyLogRepository dailyLogRepository;
     private final CalendarEventRepository calendarEventRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
     public UnifiedCalendarService(
             RecurringBillRepository recurringBillRepository,
@@ -57,7 +60,8 @@ public class UnifiedCalendarService {
             SavingsGoalRepository savingsGoalRepository,
             SavingsTransactionRepository savingsTransactionRepository,
             DailyLogRepository dailyLogRepository,
-            CalendarEventRepository calendarEventRepository
+            CalendarEventRepository calendarEventRepository,
+            SyncChangeRecorder syncChangeRecorder
     ) {
         this.recurringBillRepository = recurringBillRepository;
         this.expenseRepository = expenseRepository;
@@ -72,6 +76,7 @@ public class UnifiedCalendarService {
         this.savingsTransactionRepository = savingsTransactionRepository;
         this.dailyLogRepository = dailyLogRepository;
         this.calendarEventRepository = calendarEventRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -194,6 +199,7 @@ public class UnifiedCalendarService {
                 normalizeCategory(request.category())
         );
         event = calendarEventRepository.save(event);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.CALENDAR_EVENT, event.getId(), event.getVersion());
         return toPersonalDto(event, DateUtil.todayIst());
     }
 
@@ -219,8 +225,10 @@ public class UnifiedCalendarService {
             event.setCompleted(request.completed());
         }
         event.setUpdatedAt(Instant.now());
+        event.bumpVersion();
 
         event = calendarEventRepository.save(event);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.CALENDAR_EVENT, event.getId(), event.getVersion());
         return toPersonalDto(event, DateUtil.todayIst());
     }
 
@@ -230,7 +238,9 @@ public class UnifiedCalendarService {
                 .orElseThrow(() -> new IllegalArgumentException("Calendar event not found"));
         event.setCompleted(!event.isCompleted());
         event.setUpdatedAt(Instant.now());
+        event.bumpVersion();
         event = calendarEventRepository.save(event);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.CALENDAR_EVENT, event.getId(), event.getVersion());
         return toPersonalDto(event, DateUtil.todayIst());
     }
 
@@ -238,7 +248,9 @@ public class UnifiedCalendarService {
     public void deletePersonalEvent(Long userId, Long eventId) {
         CalendarEvent event = calendarEventRepository.findByIdAndUserId(eventId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Calendar event not found"));
+        Long ver = event.getVersion();
         calendarEventRepository.delete(event);
+        syncChangeRecorder.recordDelete(userId, SyncModule.CALENDAR_EVENT, eventId, ver);
     }
 
     private void collectRecurringBills(

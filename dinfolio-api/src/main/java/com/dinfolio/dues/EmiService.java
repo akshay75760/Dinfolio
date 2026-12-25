@@ -2,6 +2,8 @@ package com.dinfolio.dues;
 
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.dues.dto.*;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +20,16 @@ public class EmiService {
 
     private final EmiPlanRepository emiPlanRepository;
     private final EmiPaymentRepository emiPaymentRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public EmiService(EmiPlanRepository emiPlanRepository, EmiPaymentRepository emiPaymentRepository) {
+    public EmiService(
+            EmiPlanRepository emiPlanRepository,
+            EmiPaymentRepository emiPaymentRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.emiPlanRepository = emiPlanRepository;
         this.emiPaymentRepository = emiPaymentRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -84,6 +92,7 @@ public class EmiService {
                 request.description() != null ? request.description().trim() : null
         );
         plan = emiPlanRepository.save(plan);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EMI_PLAN, plan.getId(), plan.getVersion());
         LocalDate todayIst = DateUtil.todayIst();
         return toDto(plan, Map.of(), todayIst, YearMonth.from(todayIst));
     }
@@ -103,8 +112,10 @@ public class EmiService {
         plan.setDueDay(dueDay);
         plan.setPaymentMode(request.paymentMode());
         plan.setDescription(request.description() != null ? request.description().trim() : null);
+        plan.bumpVersion();
 
         plan = emiPlanRepository.save(plan);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EMI_PLAN, plan.getId(), plan.getVersion());
         Map<String, EmiPayment> payments = emiPaymentRepository.findByEmiIdAndUserId(id, userId)
                 .stream()
                 .collect(Collectors.toMap(EmiPayment::getPaidMonth, Function.identity()));
@@ -116,8 +127,10 @@ public class EmiService {
     public void deleteEmi(Long userId, Long id) {
         EmiPlan plan = emiPlanRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new IllegalArgumentException("EMI plan not found"));
+        Long ver = plan.getVersion();
         emiPaymentRepository.deleteByEmiIdAndUserId(id, userId);
         emiPlanRepository.delete(plan);
+        syncChangeRecorder.recordDelete(userId, SyncModule.EMI_PLAN, id, ver);
     }
 
     @Transactional
@@ -142,7 +155,8 @@ public class EmiService {
                     DateUtil.todayIst(),
                     plan.getMonthlyAmount()
             );
-            emiPaymentRepository.save(payment);
+            payment = emiPaymentRepository.save(payment);
+            syncChangeRecorder.recordUpsert(userId, SyncModule.EMI_PAYMENT, payment.getId(), payment.getVersion());
         }
 
         Map<String, EmiPayment> payments = emiPaymentRepository.findByEmiIdAndUserId(id, userId)
@@ -159,7 +173,12 @@ public class EmiService {
 
         YearMonth targetYm = DateUtil.parseYearMonth(month);
         emiPaymentRepository.findByEmiIdAndUserIdAndPaidMonth(id, userId, targetYm.toString())
-                .ifPresent(emiPaymentRepository::delete);
+                .ifPresent(p -> {
+                    Long payId = p.getId();
+                    Long payVer = p.getVersion();
+                    emiPaymentRepository.delete(p);
+                    syncChangeRecorder.recordDelete(userId, SyncModule.EMI_PAYMENT, payId, payVer);
+                });
 
         Map<String, EmiPayment> payments = emiPaymentRepository.findByEmiIdAndUserId(id, userId)
                 .stream()

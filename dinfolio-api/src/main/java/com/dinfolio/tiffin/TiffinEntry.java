@@ -49,6 +49,9 @@ public class TiffinEntry {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(name = "version")
+    private Long version = 1L;
+
     public TiffinEntry() {}
 
     public TiffinEntry(Long userId, LocalDate entryDate) {
@@ -116,4 +119,8 @@ public class TiffinEntry {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public Long getVersion() { return version != null ? version : 1L; }
+    public void setVersion(Long version) { this.version = version; }
+    public void bumpVersion() { this.version = getVersion() + 1L; }
 }

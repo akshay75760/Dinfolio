@@ -4,6 +4,8 @@ import com.dinfolio.common.DateUtil;
 import com.dinfolio.expense.dto.CreateRecurringBillRequest;
 import com.dinfolio.expense.dto.ExpenseDto;
 import com.dinfolio.expense.dto.RecurringBillDto;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,15 +19,18 @@ public class RecurringBillService {
     private final RecurringBillRepository recurringBillRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseService expenseService;
+    private final SyncChangeRecorder syncChangeRecorder;
 
     public RecurringBillService(
             RecurringBillRepository recurringBillRepository,
             ExpenseRepository expenseRepository,
-            ExpenseService expenseService
+            ExpenseService expenseService,
+            SyncChangeRecorder syncChangeRecorder
     ) {
         this.recurringBillRepository = recurringBillRepository;
         this.expenseRepository = expenseRepository;
         this.expenseService = expenseService;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +54,7 @@ public class RecurringBillService {
                 dueDay
         );
         bill = recurringBillRepository.save(bill);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.RECURRING_BILL, bill.getId(), bill.getVersion());
         String currentMonth = DateUtil.currentYearMonth().toString();
         return toDto(bill, currentMonth);
     }
@@ -57,7 +63,9 @@ public class RecurringBillService {
     public void deleteBill(Long userId, Long id) {
         RecurringBill bill = recurringBillRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Recurring bill not found"));
+        Long ver = bill.getVersion();
         recurringBillRepository.delete(bill);
+        syncChangeRecorder.recordDelete(userId, SyncModule.RECURRING_BILL, id, ver);
     }
 
     @Transactional
@@ -81,9 +89,12 @@ public class RecurringBillService {
                 spentDate
         );
         expense = expenseRepository.save(expense);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EXPENSE, expense.getId(), expense.getVersion());
 
         bill.setLastLoggedMonth(ym.toString());
-        recurringBillRepository.save(bill);
+        bill.bumpVersion();
+        bill = recurringBillRepository.save(bill);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.RECURRING_BILL, bill.getId(), bill.getVersion());
 
         return expenseService.toDto(expense);
     }

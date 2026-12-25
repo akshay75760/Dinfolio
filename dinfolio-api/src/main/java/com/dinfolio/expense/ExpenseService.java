@@ -2,6 +2,8 @@ package com.dinfolio.expense;
 
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.expense.dto.*;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +18,16 @@ public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
     private final MonthlyBudgetRepository monthlyBudgetRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public ExpenseService(ExpenseRepository expenseRepository, MonthlyBudgetRepository monthlyBudgetRepository) {
+    public ExpenseService(
+            ExpenseRepository expenseRepository,
+            MonthlyBudgetRepository monthlyBudgetRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.expenseRepository = expenseRepository;
         this.monthlyBudgetRepository = monthlyBudgetRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional
@@ -37,6 +45,7 @@ public class ExpenseService {
         );
 
         expense = expenseRepository.save(expense);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EXPENSE, expense.getId(), expense.getVersion());
         return toDto(expense);
     }
 
@@ -50,8 +59,10 @@ public class ExpenseService {
         expense.setPaymentMode(request.paymentMode());
         expense.setNote(request.note() != null ? request.note().trim() : null);
         expense.setSpentDate(request.spentDate());
+        expense.bumpVersion();
 
         expense = expenseRepository.save(expense);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EXPENSE, expense.getId(), expense.getVersion());
         return toDto(expense);
     }
 
@@ -59,7 +70,9 @@ public class ExpenseService {
     public void deleteExpense(Long userId, Long expenseId) {
         Expense expense = expenseRepository.findByIdAndUserId(expenseId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Expense not found or access denied"));
+        Long ver = expense.getVersion();
         expenseRepository.delete(expense);
+        syncChangeRecorder.recordDelete(userId, SyncModule.EXPENSE, expenseId, ver);
     }
 
     @Transactional(readOnly = true)

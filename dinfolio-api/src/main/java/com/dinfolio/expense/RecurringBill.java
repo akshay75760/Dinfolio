@@ -38,6 +38,9 @@ public class RecurringBill {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "version")
+    private Long version = 1L;
+
     public RecurringBill() {}
 
     public RecurringBill(Long userId, String title, BigDecimal amount, String category, PaymentMode paymentMode, int dueDay) {
@@ -75,4 +78,8 @@ public class RecurringBill {
     public void setLastLoggedMonth(String lastLoggedMonth) { this.lastLoggedMonth = lastLoggedMonth; }
 
     public Instant getCreatedAt() { return createdAt; }
+
+    public Long getVersion() { return version != null ? version : 1L; }
+    public void setVersion(Long version) { this.version = version; }
+    public void bumpVersion() { this.version = getVersion() + 1L; }
 }

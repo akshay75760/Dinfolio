@@ -2,6 +2,9 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
+import { SyncProvider } from './context/SyncContext';
+import { syncEngine } from './offline/SyncEngine';
+import { closeActiveDb } from './offline/db';
 import apiClient from './api/apiClient';
 
 import Layout from './components/Layout';
@@ -52,6 +55,7 @@ function isTokenExpired(token) {
 }
 
 function clearSession() {
+  closeActiveDb();
   localStorage.removeItem('dinfolio_token');
   localStorage.removeItem('dinfolio_user');
 }
@@ -71,10 +75,13 @@ function ProtectedRoute({ children }) {
         return;
       }
 
-      // Skip immediate redundant refresh if token was issued within the last 60 seconds
+      // Skip immediate redundant refresh if token was issued within the last 60 seconds or offline
       const payload = parseJwtPayload(currentToken);
       const issuedAtMs = payload?.iat ? payload.iat * 1000 : 0;
-      if (Date.now() - issuedAtMs < 60 * 1000) {
+      if (Date.now() - issuedAtMs < 60 * 1000 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        if (payload?.userId) {
+          syncEngine.syncNow(payload.userId, { runBackgroundHistory: true });
+        }
         return;
       }
 
@@ -84,6 +91,7 @@ function ProtectedRoute({ children }) {
           localStorage.setItem('dinfolio_token', res.data.token);
           if (res.data.user) {
             localStorage.setItem('dinfolio_user', JSON.stringify(res.data.user));
+            syncEngine.syncNow(res.data.user.id, { runBackgroundHistory: true });
           }
         }
       } catch {
@@ -118,7 +126,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <BrowserRouter>
+        <SyncProvider>
+          <BrowserRouter>
           <ErrorBoundary>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
@@ -147,6 +156,7 @@ export default function App() {
             </Routes>
           </ErrorBoundary>
         </BrowserRouter>
+        </SyncProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

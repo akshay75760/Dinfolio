@@ -34,6 +34,9 @@ public class EmiPayment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "version")
+    private Long version = 1L;
+
     public EmiPayment() {}
 
     public EmiPayment(Long emiId, Long userId, String paidMonth, LocalDate paidDate, BigDecimal amount) {
@@ -64,4 +67,8 @@ public class EmiPayment {
     public void setAmount(BigDecimal amount) { this.amount = amount; }
 
     public Instant getCreatedAt() { return createdAt; }
+
+    public Long getVersion() { return version != null ? version : 1L; }
+    public void setVersion(Long version) { this.version = version; }
+    public void bumpVersion() { this.version = getVersion() + 1L; }
 }

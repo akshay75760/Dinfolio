@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import { useHealthWakeup } from '../hooks/useHealthWakeup';
 import { useTheme } from '../context/ThemeContext';
+import { useSyncStatus } from '../hooks/useSyncStatus';
+import { closeActiveDb } from '../offline/db';
+import SyncStatusWidget from './SyncStatusWidget';
 import apiClient from '../api/apiClient';
 
 const NAV_ITEMS = [
@@ -35,6 +38,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const { isWaking } = useHealthWakeup();
   const { isDark, toggleTheme } = useTheme();
+  const { pendingCount, conflictCount } = useSyncStatus();
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('dinfolio_user') || '{}'));
 
   // Profile & Password Modal State
@@ -103,6 +107,13 @@ export default function Layout() {
   };
 
   const handleLogout = () => {
+    if (pendingCount > 0 || conflictCount > 0) {
+      const ok = window.confirm(
+        `You have ${pendingCount} unsynchronized operation(s) and ${conflictCount} conflict(s). They will remain safely stored locally for this account until you sign back in. Continue logging out?`
+      );
+      if (!ok) return;
+    }
+    closeActiveDb();
     localStorage.removeItem('dinfolio_token');
     localStorage.removeItem('dinfolio_user');
     navigate('/login');
@@ -191,6 +202,11 @@ export default function Layout() {
             isDark ? 'border-[#1B3F57]/60' : 'border-[#CDD5DF]'
           }`}
         >
+          {/* Sync Status Indicator */}
+          <div className="px-1">
+            <SyncStatusWidget />
+          </div>
+
           {/* Theme Switcher Row */}
           <div className="flex items-center justify-between px-2">
             <span className="text-xs text-[#435269] dark:text-[#91A8BF] font-medium">
@@ -283,8 +299,9 @@ export default function Layout() {
           </div>
 
           <div className="flex items-center gap-2">
+            <SyncStatusWidget compact />
             {isWaking && (
-              <span className="flex items-center gap-1 text-[11px] text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/30">
+              <span className="hidden sm:flex items-center gap-1 text-[11px] text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/30">
                 <Radio className="h-3 w-3 animate-pulse" /> Waking
               </span>
             )}

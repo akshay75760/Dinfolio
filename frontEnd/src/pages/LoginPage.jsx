@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { useTheme } from '../context/ThemeContext';
+import { syncEngine } from '../offline/SyncEngine';
+import { closeActiveDb, ensureActiveDb } from '../offline/db';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -40,8 +42,18 @@ export default function LoginPage() {
 
       const res = await apiClient.post(endpoint, payload);
 
+      closeActiveDb();
       localStorage.setItem('dinfolio_token', res.data.token);
       localStorage.setItem('dinfolio_user', JSON.stringify(res.data.user));
+
+      if (res.data?.user?.id) {
+        try {
+          await ensureActiveDb();
+          syncEngine.initializeForUser(res.data.user.id);
+        } catch {
+          // Non-fatal if browser blocks IndexedDB; app falls back to online requests
+        }
+      }
 
       navigate('/');
     } catch (err) {

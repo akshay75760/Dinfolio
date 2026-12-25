@@ -1,6 +1,8 @@
 package com.dinfolio.target;
 
 import com.dinfolio.common.DateUtil;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import com.dinfolio.target.dto.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +16,16 @@ public class TargetService {
 
     private final DailyTargetRepository targetRepository;
     private final TargetCompletionRepository completionRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public TargetService(DailyTargetRepository targetRepository, TargetCompletionRepository completionRepository) {
+    public TargetService(
+            DailyTargetRepository targetRepository,
+            TargetCompletionRepository completionRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.targetRepository = targetRepository;
         this.completionRepository = completionRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional
@@ -39,6 +47,7 @@ public class TargetService {
                 targetDate
         );
         target = targetRepository.save(target);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DAILY_TARGET, target.getId(), target.getVersion());
         return toDto(target);
     }
 
@@ -67,7 +76,9 @@ public class TargetService {
             target.setActive(request.isActive());
         }
 
+        target.bumpVersion();
         target = targetRepository.save(target);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DAILY_TARGET, target.getId(), target.getVersion());
         return toDto(target);
     }
 
@@ -76,7 +87,9 @@ public class TargetService {
         DailyTarget target = targetRepository.findByIdAndUserId(targetId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Target not found or access denied"));
         target.setActive(!target.isActive());
+        target.bumpVersion();
         target = targetRepository.save(target);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DAILY_TARGET, target.getId(), target.getVersion());
         return toDto(target);
     }
 
@@ -84,8 +97,10 @@ public class TargetService {
     public void deleteTarget(Long userId, Long targetId) {
         DailyTarget target = targetRepository.findByIdAndUserId(targetId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Target not found or access denied"));
+        Long ver = target.getVersion();
         completionRepository.deleteByTargetId(targetId);
         targetRepository.delete(target);
+        syncChangeRecorder.recordDelete(userId, SyncModule.DAILY_TARGET, targetId, ver);
     }
 
     @Transactional(readOnly = true)
@@ -107,16 +122,19 @@ public class TargetService {
         Optional<TargetCompletion> existingOpt = completionRepository.findByTargetIdAndCompletedDate(targetId, targetDate);
 
         boolean newCompletedState;
+        TargetCompletion savedCompletion;
         if (existingOpt.isPresent()) {
             TargetCompletion completion = existingOpt.get();
             newCompletedState = !completion.isCompleted();
             completion.setCompleted(newCompletedState);
-            completionRepository.save(completion);
+            completion.bumpVersion();
+            savedCompletion = completionRepository.save(completion);
         } else {
             newCompletedState = true;
             TargetCompletion completion = new TargetCompletion(targetId, userId, targetDate, true);
-            completionRepository.save(completion);
+            savedCompletion = completionRepository.save(completion);
         }
+        syncChangeRecorder.recordUpsert(userId, SyncModule.TARGET_COMPLETION, savedCompletion.getId(), savedCompletion.getVersion());
 
         return new TodayTargetItemDto(
                 target.getId(),

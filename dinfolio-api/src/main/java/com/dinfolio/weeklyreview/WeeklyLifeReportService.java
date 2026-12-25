@@ -13,6 +13,8 @@ import com.dinfolio.learning.dto.WeeklyLearningResponse;
 import com.dinfolio.savings.SavingsTransaction;
 import com.dinfolio.savings.SavingsTransactionRepository;
 import com.dinfolio.savings.SavingsTransactionType;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import com.dinfolio.target.DailyTarget;
 import com.dinfolio.target.DailyTargetRepository;
 import com.dinfolio.target.TargetCompletion;
@@ -40,6 +42,7 @@ public class WeeklyLifeReportService {
     private final LearningService learningService;
     private final SavingsTransactionRepository savingsTransactionRepository;
     private final WeeklyReviewRepository weeklyReviewRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
     public WeeklyLifeReportService(
             ExpenseRepository expenseRepository,
@@ -48,7 +51,8 @@ public class WeeklyLifeReportService {
             DailyLogRepository dailyLogRepository,
             LearningService learningService,
             SavingsTransactionRepository savingsTransactionRepository,
-            WeeklyReviewRepository weeklyReviewRepository
+            WeeklyReviewRepository weeklyReviewRepository,
+            SyncChangeRecorder syncChangeRecorder
     ) {
         this.expenseRepository = expenseRepository;
         this.targetRepository = targetRepository;
@@ -57,6 +61,7 @@ public class WeeklyLifeReportService {
         this.learningService = learningService;
         this.savingsTransactionRepository = savingsTransactionRepository;
         this.weeklyReviewRepository = weeklyReviewRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +96,11 @@ public class WeeklyLifeReportService {
         review.setSatisfactionRating(request.satisfactionRating());
         review.setUpdatedAt(Instant.now());
 
+        if (review.getId() != null) {
+            review.bumpVersion();
+        }
         review = weeklyReviewRepository.save(review);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.WEEKLY_REVIEW, review.getId(), review.getVersion());
         return toReviewDto(review);
     }
 

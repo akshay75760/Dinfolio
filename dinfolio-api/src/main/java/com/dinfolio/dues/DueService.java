@@ -3,6 +3,8 @@ package com.dinfolio.dues;
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.dues.dto.*;
 import com.dinfolio.expense.PaymentMode;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +21,16 @@ public class DueService {
 
     private final DueEntryRepository dueEntryRepository;
     private final DueRepaymentRepository repaymentRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public DueService(DueEntryRepository dueEntryRepository, DueRepaymentRepository repaymentRepository) {
+    public DueService(
+            DueEntryRepository dueEntryRepository,
+            DueRepaymentRepository repaymentRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.dueEntryRepository = dueEntryRepository;
         this.repaymentRepository = repaymentRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +83,7 @@ public class DueService {
                 request.description() != null ? request.description().trim() : null
         );
         entry = dueEntryRepository.save(entry);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_ENTRY, entry.getId(), entry.getVersion());
         return toDto(entry, List.of(), DateUtil.todayIst());
     }
 
@@ -97,7 +106,9 @@ public class DueService {
         entry.setPaymentMode(request.paymentMode());
         entry.setDescription(request.description() != null ? request.description().trim() : null);
 
+        entry.bumpVersion();
         entry = dueEntryRepository.save(entry);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_ENTRY, entry.getId(), entry.getVersion());
         return toDto(entry, reps, DateUtil.todayIst());
     }
 
@@ -105,8 +116,10 @@ public class DueService {
     public void deleteDue(Long userId, Long id) {
         DueEntry entry = dueEntryRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
+        Long ver = entry.getVersion();
         repaymentRepository.deleteByDueIdAndUserId(id, userId);
         dueEntryRepository.delete(entry);
+        syncChangeRecorder.recordDelete(userId, SyncModule.DUE_ENTRY, id, ver);
     }
 
     @Transactional
@@ -131,7 +144,8 @@ public class DueService {
                 request.paymentMode(),
                 request.note() != null ? request.note().trim() : null
         );
-        repaymentRepository.save(repayment);
+        repayment = repaymentRepository.save(repayment);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_REPAYMENT, repayment.getId(), repayment.getVersion());
 
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());
@@ -143,7 +157,9 @@ public class DueService {
                 .orElseThrow(() -> new IllegalArgumentException("Due entry not found"));
 
         entry.setAmount(entry.getAmount().add(request.amount()));
-        dueEntryRepository.save(entry);
+        entry.bumpVersion();
+        entry = dueEntryRepository.save(entry);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_ENTRY, entry.getId(), entry.getVersion());
 
         LocalDate addDate = request.repaymentDate() != null ? request.repaymentDate() : DateUtil.todayIst();
         DueRepayment addition = new DueRepayment(
@@ -155,7 +171,8 @@ public class DueService {
                 request.note() != null ? request.note().trim() : null
         );
         addition.setRecordType("ADDITION");
-        repaymentRepository.save(addition);
+        addition = repaymentRepository.save(addition);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_REPAYMENT, addition.getId(), addition.getVersion());
 
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());
@@ -182,7 +199,8 @@ public class DueService {
                 paymentMode != null ? paymentMode : entry.getPaymentMode(),
                 "Full settlement"
         );
-        repaymentRepository.save(repayment);
+        repayment = repaymentRepository.save(repayment);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_REPAYMENT, repayment.getId(), repayment.getVersion());
 
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());
@@ -205,7 +223,9 @@ public class DueService {
                 throw new IllegalArgumentException("Total due amount cannot be less than already repaid amount (₹" + totalPaid + ")");
             }
             entry.setAmount(newTotal);
-            dueEntryRepository.save(entry);
+            entry.bumpVersion();
+            entry = dueEntryRepository.save(entry);
+            syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_ENTRY, entry.getId(), entry.getVersion());
         } else {
             BigDecimal otherPaid = reps.stream()
                     .filter(r -> !r.getId().equals(repaymentId) && !"ADDITION".equals(r.getRecordType()))
@@ -222,7 +242,9 @@ public class DueService {
         repayment.setRepaymentDate(request.repaymentDate() != null ? request.repaymentDate() : repayment.getRepaymentDate());
         repayment.setPaymentMode(request.paymentMode());
         repayment.setNote(request.note() != null ? request.note().trim() : null);
-        repaymentRepository.save(repayment);
+        repayment.bumpVersion();
+        repayment = repaymentRepository.save(repayment);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_REPAYMENT, repayment.getId(), repayment.getVersion());
 
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(entry.getId(), userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());
@@ -245,10 +267,14 @@ public class DueService {
                 throw new IllegalArgumentException("Cannot remove this addition because total due cannot be less than repaid amount (₹" + totalPaid + ")");
             }
             entry.setAmount(newTotal);
-            dueEntryRepository.save(entry);
+            entry.bumpVersion();
+            entry = dueEntryRepository.save(entry);
+            syncChangeRecorder.recordUpsert(userId, SyncModule.DUE_ENTRY, entry.getId(), entry.getVersion());
         }
 
+        Long repVer = repayment.getVersion();
         repaymentRepository.delete(repayment);
+        syncChangeRecorder.recordDelete(userId, SyncModule.DUE_REPAYMENT, repaymentId, repVer);
 
         List<DueRepayment> updatedReps = repaymentRepository.findByDueIdAndUserIdOrderByRepaymentDateDescIdDesc(dueId, userId);
         return toDto(entry, updatedReps, DateUtil.todayIst());

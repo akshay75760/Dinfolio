@@ -1,6 +1,8 @@
 package com.dinfolio.expense;
 
 import com.dinfolio.config.SecurityUtil;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -8,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -22,9 +25,14 @@ public class ExpenseCategoryController {
     );
 
     private final ExpenseCategoryRepository categoryRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public ExpenseCategoryController(ExpenseCategoryRepository categoryRepository) {
+    public ExpenseCategoryController(
+            ExpenseCategoryRepository categoryRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.categoryRepository = categoryRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     public record CreateCategoryRequest(
@@ -60,6 +68,7 @@ public class ExpenseCategoryController {
     }
 
     @PostMapping
+    @Transactional
     @Operation(summary = "Add a custom expense category")
     public ResponseEntity<CustomCategoryDto> createCategory(@Valid @RequestBody CreateCategoryRequest request) {
         Long userId = SecurityUtil.getCurrentUserId();
@@ -71,16 +80,20 @@ public class ExpenseCategoryController {
             throw new IllegalArgumentException("Category '" + normalized + "' already exists");
         }
         ExpenseCategory saved = categoryRepository.save(new ExpenseCategory(userId, normalized));
+        syncChangeRecorder.recordUpsert(userId, SyncModule.EXPENSE_CATEGORY, saved.getId(), saved.getVersion());
         return ResponseEntity.status(HttpStatus.CREATED).body(new CustomCategoryDto(saved.getId(), saved.getName()));
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     @Operation(summary = "Delete a custom expense category")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         Long userId = SecurityUtil.getCurrentUserId();
         ExpenseCategory cat = categoryRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Custom category not found"));
+        Long ver = cat.getVersion();
         categoryRepository.delete(cat);
+        syncChangeRecorder.recordDelete(userId, SyncModule.EXPENSE_CATEGORY, id, ver);
         return ResponseEntity.noContent().build();
     }
 }

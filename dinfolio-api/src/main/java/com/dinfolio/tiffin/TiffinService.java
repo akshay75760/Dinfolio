@@ -3,6 +3,8 @@ package com.dinfolio.tiffin;
 import com.dinfolio.auth.User;
 import com.dinfolio.auth.UserRepository;
 import com.dinfolio.common.DateUtil;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import com.dinfolio.tiffin.dto.MonthlyTiffinResponse;
 import com.dinfolio.tiffin.dto.TiffinDayDto;
 import com.dinfolio.tiffin.dto.ToggleTiffinRequest;
@@ -28,10 +30,16 @@ public class TiffinService {
 
     private final TiffinEntryRepository tiffinEntryRepository;
     private final UserRepository userRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public TiffinService(TiffinEntryRepository tiffinEntryRepository, UserRepository userRepository) {
+    public TiffinService(
+            TiffinEntryRepository tiffinEntryRepository,
+            UserRepository userRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.tiffinEntryRepository = tiffinEntryRepository;
         this.userRepository = userRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +111,9 @@ public class TiffinService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.setTiffinRate(rate);
-        userRepository.save(user);
+        user.bumpVersion();
+        user = userRepository.save(user);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.USER_PREFERENCE, user.getId(), user.getVersion());
         return user.getTiffinRate();
     }
 
@@ -200,7 +210,11 @@ public class TiffinService {
             }
         }
 
+        if (entry.getId() != null) {
+            entry.bumpVersion();
+        }
         entry = tiffinEntryRepository.save(entry);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.TIFFIN_ENTRY, entry.getId(), entry.getVersion());
 
         return new TiffinDayDto(
                 entry.getEntryDate(),

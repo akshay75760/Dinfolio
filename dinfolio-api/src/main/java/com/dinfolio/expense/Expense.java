@@ -38,6 +38,9 @@ public class Expense {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "version")
+    private Long version = 1L;
+
     public Expense() {}
 
     public Expense(Long userId, BigDecimal amount, String category, PaymentMode paymentMode, String note, LocalDate spentDate) {
@@ -113,4 +116,8 @@ public class Expense {
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+
+    public Long getVersion() { return version != null ? version : 1L; }
+    public void setVersion(Long version) { this.version = version; }
+    public void bumpVersion() { this.version = getVersion() + 1L; }
 }

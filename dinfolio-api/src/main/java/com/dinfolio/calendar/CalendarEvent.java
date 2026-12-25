@@ -47,6 +47,9 @@ public class CalendarEvent {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(name = "version")
+    private Long version = 1L;
+
     public CalendarEvent() {}
 
     public CalendarEvent(
@@ -107,4 +110,8 @@ public class CalendarEvent {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public Long getVersion() { return version != null ? version : 1L; }
+    public void setVersion(Long version) { this.version = version; }
+    public void bumpVersion() { this.version = getVersion() + 1L; }
 }

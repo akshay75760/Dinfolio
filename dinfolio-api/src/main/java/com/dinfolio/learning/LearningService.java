@@ -2,6 +2,8 @@ package com.dinfolio.learning;
 
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.learning.dto.*;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,9 +14,14 @@ import java.util.List;
 public class LearningService {
 
     private final WeeklyLearningItemRepository learningRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
-    public LearningService(WeeklyLearningItemRepository learningRepository) {
+    public LearningService(
+            WeeklyLearningItemRepository learningRepository,
+            SyncChangeRecorder syncChangeRecorder
+    ) {
         this.learningRepository = learningRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional
@@ -33,6 +40,7 @@ public class LearningService {
         );
 
         item = learningRepository.save(item);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.WEEKLY_LEARNING, item.getId(), item.getVersion());
         return toDto(item);
     }
 
@@ -55,7 +63,9 @@ public class LearningService {
             item.setNotes(request.notes().trim());
         }
 
+        item.bumpVersion();
         item = learningRepository.save(item);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.WEEKLY_LEARNING, item.getId(), item.getVersion());
         return toDto(item);
     }
 
@@ -63,7 +73,9 @@ public class LearningService {
     public void deleteItem(Long userId, Long itemId) {
         WeeklyLearningItem item = learningRepository.findByIdAndUserId(itemId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Learning item not found or access denied"));
+        Long ver = item.getVersion();
         learningRepository.delete(item);
+        syncChangeRecorder.recordDelete(userId, SyncModule.WEEKLY_LEARNING, itemId, ver);
     }
 
     @Transactional(readOnly = true)

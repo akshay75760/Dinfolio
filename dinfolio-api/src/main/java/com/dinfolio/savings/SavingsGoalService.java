@@ -2,6 +2,8 @@ package com.dinfolio.savings;
 
 import com.dinfolio.common.DateUtil;
 import com.dinfolio.savings.dto.*;
+import com.dinfolio.sync.SyncChangeRecorder;
+import com.dinfolio.sync.SyncModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +23,16 @@ public class SavingsGoalService {
 
     private final SavingsGoalRepository goalRepository;
     private final SavingsTransactionRepository transactionRepository;
+    private final SyncChangeRecorder syncChangeRecorder;
 
     public SavingsGoalService(
             SavingsGoalRepository goalRepository,
-            SavingsTransactionRepository transactionRepository
+            SavingsTransactionRepository transactionRepository,
+            SyncChangeRecorder syncChangeRecorder
     ) {
         this.goalRepository = goalRepository;
         this.transactionRepository = transactionRepository;
+        this.syncChangeRecorder = syncChangeRecorder;
     }
 
     @Transactional(readOnly = true)
@@ -98,6 +103,7 @@ public class SavingsGoalService {
                 trimToNull(request.description())
         );
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, List.of(), DateUtil.todayIst());
     }
 
@@ -114,7 +120,9 @@ public class SavingsGoalService {
 
         List<SavingsTransaction> txs = transactionRepository.findByGoalIdAndUserIdOrderByTransactionDateDescIdDesc(goalId, userId);
         syncNonArchivedStatus(goal, computeNetSaved(txs));
+        goal.bumpVersion();
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, txs, DateUtil.todayIst());
     }
 
@@ -132,15 +140,19 @@ public class SavingsGoalService {
             goal.setStatus(SavingsGoalStatus.ARCHIVED);
         }
         goal.setUpdatedAt(Instant.now());
+        goal.bumpVersion();
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, txs, DateUtil.todayIst());
     }
 
     @Transactional
     public void deleteGoal(Long userId, Long goalId) {
         SavingsGoal goal = findOwnedGoal(goalId, userId);
+        Long ver = goal.getVersion();
         transactionRepository.deleteByGoalIdAndUserId(goalId, userId);
         goalRepository.delete(goal);
+        syncChangeRecorder.recordDelete(userId, SyncModule.SAVINGS_GOAL, goalId, ver);
     }
 
     @Transactional
@@ -178,12 +190,16 @@ public class SavingsGoalService {
         tx.setTransactionDate(request.transactionDate() != null ? request.transactionDate() : DateUtil.todayIst());
         tx.setPaymentMode(request.paymentMode());
         tx.setNote(trimToNull(request.note()));
-        transactionRepository.save(tx);
+        tx.bumpVersion();
+        tx = transactionRepository.save(tx);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_TRANSACTION, tx.getId(), tx.getVersion());
 
         List<SavingsTransaction> refreshed = transactionRepository.findByGoalIdAndUserIdOrderByTransactionDateDescIdDesc(goal.getId(), userId);
         syncNonArchivedStatus(goal, updatedBalance);
         goal.setUpdatedAt(Instant.now());
+        goal.bumpVersion();
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, refreshed, DateUtil.todayIst());
     }
 
@@ -205,12 +221,16 @@ public class SavingsGoalService {
             throw new IllegalArgumentException("Cannot delete this contribution because later withdrawals depend on its balance");
         }
 
+        Long txVer = tx.getVersion();
         transactionRepository.delete(tx);
+        syncChangeRecorder.recordDelete(userId, SyncModule.SAVINGS_TRANSACTION, transactionId, txVer);
 
         List<SavingsTransaction> refreshed = transactionRepository.findByGoalIdAndUserIdOrderByTransactionDateDescIdDesc(goal.getId(), userId);
         syncNonArchivedStatus(goal, resultingBalance);
         goal.setUpdatedAt(Instant.now());
+        goal.bumpVersion();
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, refreshed, DateUtil.todayIst());
     }
 
@@ -240,7 +260,8 @@ public class SavingsGoalService {
                 request.paymentMode(),
                 trimToNull(request.note())
         );
-        transactionRepository.save(tx);
+        tx = transactionRepository.save(tx);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_TRANSACTION, tx.getId(), tx.getVersion());
 
         List<SavingsTransaction> refreshed = transactionRepository.findByGoalIdAndUserIdOrderByTransactionDateDescIdDesc(goalId, userId);
         BigDecimal newBalance = type == SavingsTransactionType.CONTRIBUTION
@@ -249,7 +270,9 @@ public class SavingsGoalService {
 
         syncNonArchivedStatus(goal, newBalance);
         goal.setUpdatedAt(Instant.now());
+        goal.bumpVersion();
         goal = goalRepository.save(goal);
+        syncChangeRecorder.recordUpsert(userId, SyncModule.SAVINGS_GOAL, goal.getId(), goal.getVersion());
         return toDto(goal, refreshed, DateUtil.todayIst());
     }
 
