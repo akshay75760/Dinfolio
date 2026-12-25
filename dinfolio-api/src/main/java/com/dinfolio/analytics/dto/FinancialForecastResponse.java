@@ -1,0 +1,39 @@
+package com.dinfolio.analytics.dto;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record FinancialForecastResponse(
+        String month,
+        boolean currentMonth,
+        boolean historicalCompleted,
+        boolean futureMonth,
+        boolean simulated,
+        int daysInMonth,
+        int elapsedDays,
+        int remainingDays,
+        BigDecimal actualExpenses,
+        BigDecimal variableActualExpenses,
+        BigDecimal recordedRecurringExpenses,
+        BigDecimal averageDailySpending,
+        BigDecimal effectiveVariableDailyRate,
+        BigDecimal historicalVariableDailyRate,
+        BigDecimal projectedRemainingVariableExpenses,
+        BigDecimal upcomingUnpaidRecurringBills,
+        BigDecimal upcomingUnpaidEmis,
+        BigDecimal simulationExtraExpense,
+        BigDecimal expectedMonthEndExpenses,
+        BigDecimal expectedMonthEndTotalCommitments,
+        BigDecimal monthlyBudget,
+        BigDecimal estimatedRemainingBudget,
+        double expectedBudgetUtilizationPct,
+        BigDecimal potentialOverspending,
+        String budgetRiskLevel,
+        BigDecimal previousMonthTotal,
+        BigDecimal previousMonthEquivalentSpend,
+        BigDecimal projectedVsPreviousMonthDelta,
+        Double projectedVsPreviousMonthPct,
+        List<ForecastCommitmentItemDto> recurringBillCommitments,
+        List<ForecastCommitmentItemDto> emiCommitments,
+        List<ForecastDailyPointDto> dailySeries
+) {}

@@ -33,6 +33,7 @@ import {
 } from 'recharts';
 import apiClient from '../api/apiClient';
 import { useTheme } from '../context/ThemeContext';
+import FinancialForecastSection from '../components/FinancialForecastSection';
 
 const CATEGORY_COLORS = [
   '#00B98B', // emerald
@@ -336,6 +337,11 @@ export default function ChartsPage() {
               </div>
             )}
           </div>
+
+          {/* =========================================================================
+              FINANCIAL FORECAST & SCENARIO SIMULATOR
+              ========================================================================= */}
+          <FinancialForecastSection selectedMonth={selectedMonth} />
 
           {/* =========================================================================
               3. TWO EQUAL-WIDTH LARGE CHARTS (DONUT & 30-DAY DAILY BAR)

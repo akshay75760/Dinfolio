@@ -1,16 +1,16 @@
 package com.dinfolio.analytics;
 
 import com.dinfolio.analytics.dto.AnalyticsOverviewResponse;
+import com.dinfolio.analytics.dto.FinancialForecastResponse;
+import com.dinfolio.analytics.dto.ForecastSimulationRequest;
 import com.dinfolio.config.SecurityUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/analytics")
@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
+    private final FinancialForecastService forecastService;
 
-    public AnalyticsController(AnalyticsService analyticsService) {
+    public AnalyticsController(AnalyticsService analyticsService, FinancialForecastService forecastService) {
         this.analyticsService = analyticsService;
+        this.forecastService = forecastService;
     }
 
     @GetMapping("/overview")
@@ -30,6 +32,24 @@ public class AnalyticsController {
     ) {
         Long userId = SecurityUtil.getCurrentUserId();
         return ResponseEntity.ok(analyticsService.getOverview(userId, month));
+    }
+
+    @GetMapping("/forecast")
+    @Operation(summary = "Get rule-based month-end financial forecast without mutating stored data")
+    public ResponseEntity<FinancialForecastResponse> getForecast(
+            @RequestParam(required = false) String month
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(forecastService.getForecast(userId, month));
+    }
+
+    @PostMapping("/forecast/simulate")
+    @Operation(summary = "Simulate month-end financial forecast scenarios in-memory")
+    public ResponseEntity<FinancialForecastResponse> simulateForecast(
+            @Valid @RequestBody ForecastSimulationRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(forecastService.simulateForecast(userId, request));
     }
 
     @GetMapping("/export")
