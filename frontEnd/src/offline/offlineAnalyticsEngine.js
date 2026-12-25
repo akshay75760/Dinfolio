@@ -367,6 +367,7 @@ export const offlineAnalyticsEngine = {
       pendingCount,
       overdueCount,
       dues: dtoList,
+      entries: dtoList,
     };
   },
 
