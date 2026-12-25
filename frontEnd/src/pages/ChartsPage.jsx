@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink } from 'react-router-dom';
 import {
   TrendingUp,
   Download,
@@ -11,7 +10,6 @@ import {
   BarChart2,
   Grid,
   CheckCircle2,
-  UtensilsCrossed,
   Sparkles,
   AlertTriangle,
   AlertCircle,
@@ -194,15 +192,6 @@ export default function ChartsPage() {
             <Download className="h-4 w-4 shrink-0 text-white" />
             <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
           </button>
-
-          {/* Manage Tiffin Section Button */}
-          <NavLink
-            to="/tiffin"
-            className="bg-[#0F766E] hover:bg-[#115E59] active:bg-[#134E4A] text-white dark:bg-[#14B8A6] dark:hover:bg-[#2DD4BF] dark:active:bg-[#0D9488] dark:text-[#042F2E] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
-          >
-            <UtensilsCrossed className="h-4 w-4 shrink-0" />
-            <span>Manage Tiffin</span>
-          </NavLink>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { NavLink } from 'react-router-dom';
 import {
@@ -15,7 +15,12 @@ import {
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
-export default function TiffinPage() {
+export default function TiffinPage({
+  embedded = false,
+  controlledMonth = null,
+  onMonthChange = null,
+  exportTrigger = 0,
+}) {
   const queryClient = useQueryClient();
 
   const currentMonth = new Intl.DateTimeFormat('en-CA', {
@@ -33,10 +38,19 @@ export default function TiffinPage() {
     day: '2-digit',
   }).format(new Date());
 
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [localMonth, setLocalMonth] = useState(currentMonth);
+  const selectedMonth = controlledMonth || localMonth;
+  const setSelectedMonth = (nextMonth) => {
+    if (onMonthChange) {
+      onMonthChange(nextMonth);
+    } else {
+      setLocalMonth(nextMonth);
+    }
+  };
   const [downloading, setDownloading] = useState(false);
   const [isEditingRate, setIsEditingRate] = useState(false);
   const [rateInput, setRateInput] = useState('');
+  const lastExportTriggerRef = useRef(exportTrigger);
 
   const { data, isLoading } = useQuery({
     queryKey: ['tiffin', selectedMonth],
@@ -81,6 +95,13 @@ export default function TiffinPage() {
       setDownloading(false);
     }
   };
+
+  useEffect(() => {
+    if (exportTrigger > lastExportTriggerRef.current) {
+      lastExportTriggerRef.current = exportTrigger;
+      handleExportCsv();
+    }
+  }, [exportTrigger]);
 
   const toggleMutation = useMutation({
     mutationFn: async (payload) => {
@@ -207,50 +228,52 @@ export default function TiffinPage() {
   return (
     <div className="space-y-6">
       {/* =========================================================================
-          1. UNIFIED HEADER WITH BACK BUTTON & MONTH PICKER
+          1. UNIFIED HEADER WITH BACK BUTTON & MONTH PICKER (standalone only)
           ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
-        <div>
-          <div className="mb-2">
-            <NavLink
-              to="/charts"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#435269] dark:text-[#91A8BF] hover:text-[#111923] dark:hover:text-white transition"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Charts</span>
-            </NavLink>
-          </div>
-          <div className="flex items-center gap-2.5 mb-1.5">
-            <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
-              <UtensilsCrossed className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
+          <div>
+            <div className="mb-2">
+              <NavLink
+                to="/expenses?tab=tiffin"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#435269] dark:text-[#91A8BF] hover:text-[#111923] dark:hover:text-white transition"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Expenses</span>
+              </NavLink>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
-              Manage Tiffin
-            </h1>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+                <UtensilsCrossed className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+                Manage Tiffin
+              </h1>
+            </div>
+            <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
+              Track daily Lunch &amp; Dinner tiffins from the 1st to the last day of each month.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
-            Track daily Lunch & Dinner tiffins from the 1st to the last day of each month.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
-          />
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={downloading}
-            className="bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            <Download className="h-4 w-4 shrink-0 text-white" />
-            <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={downloading}
+              className="bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="h-4 w-4 shrink-0 text-white" />
+              <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* =========================================================================
           2. FIVE SUMMARY KPI CARDS (INCLUDING MONTHLY BILL CALCULATOR)

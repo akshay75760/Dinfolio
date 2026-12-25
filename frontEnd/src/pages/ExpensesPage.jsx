@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Wallet,
   Plus,
@@ -14,8 +15,11 @@ import {
   ArrowUpRight,
   Search,
   Repeat,
+  UtensilsCrossed,
+  Download,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
+import TiffinPage from './TiffinPage';
 
 const DEFAULT_CATEGORIES = ['FOOD', 'TRAVEL', 'BILLS', 'SHOPPING', 'HEALTH', 'OTHER'];
 const PAYMENT_MODES = ['UPI', 'CASH', 'CARD', 'NETBANKING'];
@@ -34,6 +38,24 @@ export default function ExpensesPage() {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSection = searchParams.get('tab') === 'tiffin' ? 'TIFFIN' : 'EXPENSES';
+  const [activeSection, setActiveSection] = useState(initialSection);
+  const [tiffinExportTrigger, setTiffinExportTrigger] = useState(0);
+
+  useEffect(() => {
+    setActiveSection(searchParams.get('tab') === 'tiffin' ? 'TIFFIN' : 'EXPENSES');
+  }, [searchParams]);
+
+  const switchSection = (sec) => {
+    setActiveSection(sec);
+    if (sec === 'TIFFIN') {
+      setSearchParams({ tab: 'tiffin' });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -357,45 +379,101 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-6">
       {/* =========================================================================
-          1. UNIFIED HEADER WITH MONTH SELECTOR & ACTION
+          1. UNIFIED HEADER WITH TABS, MONTH SELECTOR & FIXED-WIDTH ACTION
           ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
             <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
-              <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+              {activeSection === 'TIFFIN' ? (
+                <UtensilsCrossed className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+              ) : (
+                <Wallet className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
-              Expenses Tracker
+              {activeSection === 'TIFFIN' ? 'Manage Tiffin' : 'Expenses Tracker'}
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
-            Monitor cash outflows, category distribution, and monthly budget limits in IST.
+            {activeSection === 'TIFFIN'
+              ? 'Track daily Lunch & Dinner tiffins from the 1st to the last day of each month.'
+              : 'Monitor cash outflows, category distribution, and monthly budget limits in IST.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Month Selector */}
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+          {/* Section Switcher */}
+          <div className="flex p-1 rounded-[12px] bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 overflow-x-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => switchSection('EXPENSES')}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeSection === 'EXPENSES'
+                  ? 'bg-[#111317] text-white shadow-sm'
+                  : 'text-[#435269] dark:text-slate-400'
+              }`}
+            >
+              Expenses &amp; Bills
+            </button>
+            <button
+              type="button"
+              onClick={() => switchSection('TIFFIN')}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                activeSection === 'TIFFIN'
+                  ? 'bg-[#111317] text-white shadow-sm'
+                  : 'text-[#435269] dark:text-slate-400'
+              }`}
+            >
+              <UtensilsCrossed className="h-3.5 w-3.5" />
+              <span>Manage Tiffin</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+            {/* Month Selector */}
             <input
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
+              className="h-10 bg-[#E3E7ED] dark:bg-slate-800 border border-[#CCD3DE] dark:border-slate-700 text-[#111923] dark:text-white rounded-[11px] px-3 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#245C73] cursor-pointer"
             />
-          </div>
 
-          {/* Primary CTA: Emerald + Log Expense */}
-          <button
-            type="button"
-            onClick={openNewExpenseModal}
-            className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
-            <span>+ Log Expense</span>
-          </button>
+            {/* Fixed-Width Header Action Container */}
+            <div className="w-full sm:w-[152px] shrink-0">
+              {activeSection === 'EXPENSES' ? (
+                <button
+                  type="button"
+                  onClick={openNewExpenseModal}
+                  className="w-full h-10 bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
+                  <span>Log Expense</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setTiffinExportTrigger((n) => n + 1)}
+                  className="w-full h-10 bg-[#111317] hover:bg-[#282D34] text-white font-bold text-xs sm:text-sm px-4 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="h-4 w-4 shrink-0 text-white" />
+                  <span>Export CSV</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
+
+      {activeSection === 'TIFFIN' ? (
+        <TiffinPage
+          embedded
+          controlledMonth={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          exportTrigger={tiffinExportTrigger}
+        />
+      ) : (
+        <>
 
       {/* =========================================================================
           2. FOUR TOP KPI CARDS (Today, This Week, Month Total, Budget Progress)
@@ -721,6 +799,8 @@ export default function ExpensesPage() {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* =========================================================================
           LOG EXPENSE MODAL
