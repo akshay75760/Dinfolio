@@ -10,6 +10,8 @@ import com.dinfolio.learning.LearningService;
 import com.dinfolio.learning.dto.WeeklyLearningResponse;
 import com.dinfolio.target.TargetService;
 import com.dinfolio.target.dto.TodayTargetsResponse;
+import com.dinfolio.weeklyreview.WeeklyLifeReportService;
+import com.dinfolio.weeklyreview.dto.WeeklyReportDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,19 +29,22 @@ public class DashboardService {
     private final TargetService targetService;
     private final DailyLogRepository dailyLogRepository;
     private final LearningService learningService;
+    private final WeeklyLifeReportService weeklyLifeReportService;
 
     public DashboardService(
             ExpenseRepository expenseRepository,
             MonthlyBudgetRepository monthlyBudgetRepository,
             TargetService targetService,
             DailyLogRepository dailyLogRepository,
-            LearningService learningService
+            LearningService learningService,
+            WeeklyLifeReportService weeklyLifeReportService
     ) {
         this.expenseRepository = expenseRepository;
         this.monthlyBudgetRepository = monthlyBudgetRepository;
         this.targetService = targetService;
         this.dailyLogRepository = dailyLogRepository;
         this.learningService = learningService;
+        this.weeklyLifeReportService = weeklyLifeReportService;
     }
 
     @Transactional(readOnly = true)
@@ -140,13 +145,26 @@ public class DashboardService {
                 deltaPct
         );
 
+        WeeklyReportDto weeklyReport = weeklyLifeReportService.buildReport(userId, weekMonday, queryDate);
+        TodayDashboardResponse.WeeklySummary weeklySummary = new TodayDashboardResponse.WeeklySummary(
+                weeklyReport.weekStartDate(),
+                weeklyReport.weekEndDate(),
+                weeklyReport.totalExpense(),
+                weeklyReport.expenseChangePct(),
+                weeklyReport.habitCompletionPct(),
+                weeklyReport.totalActivitiesLogged(),
+                weeklyReport.netSavings(),
+                weeklyReport.learningCompletionPct()
+        );
+
         return new TodayDashboardResponse(
                 queryDate,
                 financeSummary,
                 targetSummary,
                 todayLogs,
                 weeklyLearning,
-                pulse
+                pulse,
+                weeklySummary
         );
     }
 }

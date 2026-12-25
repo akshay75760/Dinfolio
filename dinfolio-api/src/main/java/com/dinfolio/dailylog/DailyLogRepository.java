@@ -10,5 +10,7 @@ public interface DailyLogRepository extends JpaRepository<DailyLog, Long> {
 
     List<DailyLog> findByUserIdAndLogDateOrderByCreatedAtAsc(Long userId, LocalDate logDate);
 
+    List<DailyLog> findByUserIdAndLogDateBetweenOrderByLogDateAscCreatedAtAsc(Long userId, LocalDate start, LocalDate end);
+
     Optional<DailyLog> findByIdAndUserId(Long id, Long userId);
 }

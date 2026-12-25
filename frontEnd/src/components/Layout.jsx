@@ -17,6 +17,7 @@ import {
   ArrowLeftRight,
   KeyRound,
   PiggyBank,
+  CalendarRange,
 } from 'lucide-react';
 import { useHealthWakeup } from '../hooks/useHealthWakeup';
 import { useTheme } from '../context/ThemeContext';
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { path: '/targets', label: 'Targets', icon: CheckSquare },
   { path: '/learning', label: 'Learning', icon: BookOpen },
   { path: '/charts', label: 'Charts', icon: TrendingUp },
+  { path: '/weekly-review', label: 'Weekly', icon: CalendarRange },
 ];
 
 export default function Layout() {
@@ -56,6 +58,7 @@ export default function Layout() {
         NAV_ITEMS[3],
         NAV_ITEMS[4],
         NAV_ITEMS[5],
+        NAV_ITEMS[6],
       ]
     : NAV_ITEMS;
 

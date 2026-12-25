@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Sparkles,
   Calendar,
+  CalendarRange,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -232,6 +233,7 @@ export default function TodayDashboardPage() {
 
   const pulse = data?.pulse || {};
   const currentStreak = pulse.currentTargetStreakDays || 0;
+  const weeklySummary = data?.weeklySummary || null;
 
   return (
     <div className="space-y-6">
@@ -692,6 +694,70 @@ export default function TodayDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* =========================================================================
+          5. COMPACT WEEKLY LIFE SUMMARY CARD
+          ========================================================================= */}
+      {weeklySummary && (
+        <div className="p-5 sm:p-6 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+                <CalendarRange className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                  This Week Snapshot
+                </h2>
+                <p className="text-[11px] text-[#435269] dark:text-[#91A8BF]">
+                  {weeklySummary.weekStartDate} to {weeklySummary.weekEndDate}
+                </p>
+              </div>
+            </div>
+
+            <NavLink
+              to="/weekly-review"
+              className="text-xs font-bold text-[#008F7B] dark:text-[#00CAA7] hover:underline flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800"
+            >
+              <span>Open Weekly Report &amp; Review</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </NavLink>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="p-3 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE]/70 dark:border-slate-800">
+              <p className="text-[10px] font-bold text-[#435269] dark:text-slate-400">Weekly Spend</p>
+              <p className="text-sm font-black text-[#111923] dark:text-white tabular-nums mt-0.5">
+                ₹{Number(weeklySummary.weeklyExpense || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE]/70 dark:border-slate-800">
+              <p className="text-[10px] font-bold text-[#435269] dark:text-slate-400">Habit Consistency</p>
+              <p className="text-sm font-black text-[#008F7B] dark:text-[#00CAA7] tabular-nums mt-0.5">
+                {Number(weeklySummary.habitCompletionPct || 0).toFixed(1)}%
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE]/70 dark:border-slate-800">
+              <p className="text-[10px] font-bold text-[#435269] dark:text-slate-400">Activities</p>
+              <p className="text-sm font-black text-[#111923] dark:text-white tabular-nums mt-0.5">
+                {weeklySummary.totalActivitiesLogged || 0} logged
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE]/70 dark:border-slate-800">
+              <p className="text-[10px] font-bold text-[#435269] dark:text-slate-400">Learning</p>
+              <p className="text-sm font-black text-[#111923] dark:text-white tabular-nums mt-0.5">
+                {Number(weeklySummary.learningCompletionPct || 0).toFixed(1)}%
+              </p>
+            </div>
+            <div className="col-span-2 sm:col-span-1 p-3 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE]/70 dark:border-slate-800">
+              <p className="text-[10px] font-bold text-[#435269] dark:text-slate-400">Net Savings</p>
+              <p className="text-sm font-black text-[#008F7B] dark:text-[#00CAA7] tabular-nums mt-0.5">
+                ₹{Number(weeklySummary.netSavings || 0).toLocaleString('en-IN')}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           BUDGET EDIT MODAL

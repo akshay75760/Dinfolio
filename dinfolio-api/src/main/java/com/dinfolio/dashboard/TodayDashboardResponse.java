@@ -10,7 +10,8 @@ public record TodayDashboardResponse(
         TargetSummary targets,
         List<LogItemDto> todayLogs,
         WeeklyLearningSummary weeklyLearning,
-        ImprovementPulse pulse
+        ImprovementPulse pulse,
+        WeeklySummary weeklySummary
 ) {
     public record FinanceSummary(
             BigDecimal todayTotal,
@@ -46,5 +47,16 @@ public record TodayDashboardResponse(
             int currentTargetStreakDays,
             BigDecimal monthSpendDeltaVsLastMonth,
             double monthSpendDeltaPct
+    ) {}
+
+    public record WeeklySummary(
+            LocalDate weekStartDate,
+            LocalDate weekEndDate,
+            BigDecimal weeklyExpense,
+            Double expenseChangePct,
+            double habitCompletionPct,
+            int totalActivitiesLogged,
+            BigDecimal netSavings,
+            double learningCompletionPct
     ) {}
 }

@@ -15,6 +15,8 @@ public interface TargetCompletionRepository extends JpaRepository<TargetCompleti
 
     List<TargetCompletion> findByUserIdAndCompletedDate(Long userId, LocalDate completedDate);
 
+    List<TargetCompletion> findByUserIdAndIsCompletedTrueAndCompletedDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
+
     @Modifying
     @Query("DELETE FROM TargetCompletion tc WHERE tc.targetId = :targetId")
     void deleteByTargetId(@Param("targetId") Long targetId);
