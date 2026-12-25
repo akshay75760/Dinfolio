@@ -12,6 +12,10 @@ public interface WeeklyLearningItemRepository extends JpaRepository<WeeklyLearni
 
     List<WeeklyLearningItem> findByUserIdAndWeekStartDateOrderByStatusAscIdAsc(Long userId, LocalDate weekStartDate);
 
+    List<WeeklyLearningItem> findByUserIdAndWeekStartDateBetweenOrderByWeekStartDateAscIdAsc(
+            Long userId, LocalDate startDate, LocalDate endDate
+    );
+
     Optional<WeeklyLearningItem> findByIdAndUserId(Long id, Long userId);
 
     @Query("SELECT w FROM WeeklyLearningItem w WHERE w.userId = :userId AND w.weekStartDate >= :startDate ORDER BY w.weekStartDate ASC, w.id ASC")

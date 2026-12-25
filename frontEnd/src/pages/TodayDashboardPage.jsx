@@ -20,6 +20,7 @@ import {
   Sparkles,
   Calendar,
   CalendarRange,
+  CalendarDays,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
@@ -234,6 +235,7 @@ export default function TodayDashboardPage() {
   const pulse = data?.pulse || {};
   const currentStreak = pulse.currentTargetStreakDays || 0;
   const weeklySummary = data?.weeklySummary || null;
+  const upcomingEvents = Array.isArray(data?.upcomingEvents) ? data.upcomingEvents : [];
 
   return (
     <div className="space-y-6">
@@ -716,7 +718,7 @@ export default function TodayDashboardPage() {
             </div>
 
             <NavLink
-              to="/weekly-review"
+              to="/targets?tab=weekly"
               className="text-xs font-bold text-[#008F7B] dark:text-[#00CAA7] hover:underline flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800"
             >
               <span>Open Weekly Report &amp; Review</span>
@@ -758,6 +760,77 @@ export default function TodayDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+          6. UPCOMING EVENTS & PAYMENT DEADLINES (NEXT 7 DAYS)
+          ========================================================================= */}
+      <div className="p-5 sm:p-6 rounded-[22px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#DAE7F0] dark:bg-sky-500/15 flex items-center justify-center">
+              <CalendarDays className="h-4 w-4 text-[#2D5F84] dark:text-sky-400" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#111923] dark:text-white">
+                Upcoming Events &amp; Deadlines (Next 7 Days)
+              </h2>
+              <p className="text-[11px] text-[#435269] dark:text-[#91A8BF]">
+                Bills, EMIs, dues, learning deadlines &amp; personal schedule
+              </p>
+            </div>
+          </div>
+
+          <NavLink
+            to="/dues?tab=calendar"
+            className="text-xs font-bold text-[#008F7B] dark:text-[#00CAA7] hover:underline flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CCD3DE] dark:border-slate-700 bg-[#E8EBF0] dark:bg-slate-800"
+          >
+            <span>Open Calendar</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </NavLink>
+        </div>
+
+        {upcomingEvents.length === 0 ? (
+          <p className="text-xs text-[#435269] dark:text-slate-400 py-3">
+            No pending deadlines or upcoming events in the next 7 days.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            {upcomingEvents.map((ev) => (
+              <NavLink
+                key={ev.eventId}
+                to="/dues?tab=calendar"
+                className="p-3.5 rounded-xl bg-[#E5E9F0] dark:bg-slate-950/70 border border-[#CCD3DE] dark:border-slate-800 hover:border-[#00B98B] transition flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#DAE7F0] dark:bg-slate-800 text-[#2D5F84] dark:text-sky-300">
+                    {ev.sourceModule.replace('_', ' ')}
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      ev.status === 'OVERDUE'
+                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        : 'bg-[#CDEFE4] text-[#006C60] dark:bg-emerald-500/20 dark:text-emerald-300'
+                    }`}
+                  >
+                    {ev.status}
+                  </span>
+                </div>
+                <p className="text-xs font-extrabold text-[#111923] dark:text-white truncate">
+                  {ev.title}
+                </p>
+                <div className="flex items-center justify-between text-[11px] text-[#435269] dark:text-slate-400">
+                  <span>{ev.startDate}</span>
+                  {ev.amount !== null && ev.amount !== undefined && (
+                    <span className="font-bold text-[#111923] dark:text-slate-200 tabular-nums">
+                      ₹{Number(ev.amount).toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* =========================================================================
           BUDGET EDIT MODAL

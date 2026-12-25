@@ -16,6 +16,7 @@ import TiffinPage from './pages/TiffinPage';
 import DuesPage from './pages/DuesPage';
 import SavingsPage from './pages/SavingsPage';
 import WeeklyReviewPage from './pages/WeeklyReviewPage';
+import CalendarPage from './pages/CalendarPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -139,6 +140,7 @@ export default function App() {
                 <Route path="dues" element={<DuesPage />} />
                 <Route path="savings" element={<SavingsPage />} />
                 <Route path="weekly-review" element={<WeeklyReviewPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

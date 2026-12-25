@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   CheckSquare,
   Flame,
@@ -11,12 +12,15 @@ import {
   Check,
   AlertCircle,
   Calendar,
+  CalendarRange,
+  Download,
   Edit2,
   Trash2,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
+import WeeklyReviewPage from './WeeklyReviewPage';
 
 const DAYS_OF_WEEK = [
   { key: 'MON', label: 'Mon', full: 'Monday' },
@@ -30,6 +34,12 @@ const DAYS_OF_WEEK = [
 
 export default function TargetsPage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab')?.toUpperCase();
+  const [activeSection, setActiveSection] = useState(
+    initialTab === 'WEEKLY' ? 'WEEKLY' : 'TARGETS'
+  );
+  const [weeklyExportTrigger, setWeeklyExportTrigger] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -268,9 +278,9 @@ export default function TargetsPage() {
   return (
     <div className="space-y-6">
       {/* =========================================================================
-          1. UNIFIED HEADER WITH ACTION
+          1. UNIFIED HEADER WITH SECTION SWITCHER & FIXED-WIDTH ACTION
           ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none transition-all">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
             <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
@@ -281,20 +291,77 @@ export default function TargetsPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
-            Define daily or weekly habits with automatic scheduling • 1-tap check-off
+            Define daily or weekly habits &amp; review your weekly progress • 1-tap check-off
           </p>
         </div>
 
-        {/* Primary CTA: Emerald + Add Habit */}
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
-          <span>+ Add Habit</span>
-        </button>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+          {/* Section Switcher */}
+          <div className="flex p-1 rounded-[12px] bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 overflow-x-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setWeeklyExportTrigger(0);
+                setActiveSection('TARGETS');
+              }}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeSection === 'TARGETS'
+                  ? 'bg-[#111317] text-white shadow-sm'
+                  : 'text-[#435269] dark:text-slate-400'
+              }`}
+            >
+              Daily Targets
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWeeklyExportTrigger(0);
+                setActiveSection('WEEKLY');
+              }}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                activeSection === 'WEEKLY'
+                  ? 'bg-[#111317] text-white shadow-sm'
+                  : 'text-[#435269] dark:text-slate-400'
+              }`}
+            >
+              <CalendarRange className="h-3.5 w-3.5" />
+              <span>Weekly Review</span>
+            </button>
+          </div>
+
+          {/* Fixed-Width Header Action Container */}
+          <div className="w-full sm:w-[152px] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeSection === 'TARGETS') {
+                  openAddModal();
+                } else {
+                  setWeeklyExportTrigger((n) => n + 1);
+                }
+              }}
+              className="w-full h-10 bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              {activeSection === 'TARGETS' ? (
+                <>
+                  <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
+                  <span>Add Habit</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 shrink-0 text-[#071C17]" />
+                  <span>Export CSV</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
+
+      {activeSection === 'WEEKLY' ? (
+        <WeeklyReviewPage embedded exportTrigger={weeklyExportTrigger} />
+      ) : (
+        <>
 
       {/* =========================================================================
           2. FOUR ALIGNED KPI CARDS
@@ -571,6 +638,8 @@ export default function TargetsPage() {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* =========================================================================
           5. ADD / EDIT HABIT MODAL

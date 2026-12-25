@@ -15,9 +15,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowLeftRight,
-  KeyRound,
   PiggyBank,
-  CalendarRange,
 } from 'lucide-react';
 import { useHealthWakeup } from '../hooks/useHealthWakeup';
 import { useTheme } from '../context/ThemeContext';
@@ -27,10 +25,10 @@ const NAV_ITEMS = [
   { path: '/', label: 'Today', icon: Calendar },
   { path: '/expenses', label: 'Expenses', icon: Wallet },
   { path: '/savings', label: 'Savings', icon: PiggyBank },
+  { path: '/dues', label: 'Dues', icon: ArrowLeftRight },
   { path: '/targets', label: 'Targets', icon: CheckSquare },
   { path: '/learning', label: 'Learning', icon: BookOpen },
   { path: '/charts', label: 'Charts', icon: TrendingUp },
-  { path: '/weekly-review', label: 'Weekly', icon: CalendarRange },
 ];
 
 export default function Layout() {
@@ -47,51 +45,16 @@ export default function Layout() {
   const [profileMsg, setProfileMsg] = useState('');
   const [profileErr, setProfileErr] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
-  const [featureKeyInput, setFeatureKeyInput] = useState('');
 
-  const visibleNavItems = user.duesUnlocked
-    ? [
-        NAV_ITEMS[0],
-        NAV_ITEMS[1],
-        NAV_ITEMS[2],
-        { path: '/dues', label: 'Dues', icon: ArrowLeftRight },
-        NAV_ITEMS[3],
-        NAV_ITEMS[4],
-        NAV_ITEMS[5],
-        NAV_ITEMS[6],
-      ]
-    : NAV_ITEMS;
+  const visibleNavItems = NAV_ITEMS;
 
   const openProfileModal = () => {
     setFullNameInput(user.fullName || '');
     setCurrentPassword('');
     setNewPassword('');
-    setFeatureKeyInput('');
     setProfileMsg('');
     setProfileErr('');
     setIsProfileOpen(true);
-  };
-
-  const handleUnlockFeature = async (e) => {
-    e.preventDefault();
-    setProfileErr('');
-    setProfileMsg('');
-    if (!featureKeyInput.trim()) return;
-    try {
-      setSavingProfile(true);
-      const res = await apiClient.post('/api/v1/auth/unlock-dues', {
-        key: featureKeyInput.trim(),
-      });
-      const updatedUser = { ...user, duesUnlocked: res.data.duesUnlocked };
-      localStorage.setItem('dinfolio_user', JSON.stringify(updatedUser));
-      setUser(updatedUser);
-      setFeatureKeyInput('');
-      setProfileMsg('Dues module unlocked permanently!');
-    } catch (err) {
-      setProfileErr(err.response?.data?.detail || 'Invalid feature key.');
-    } finally {
-      setSavingProfile(false);
-    }
   };
 
   const handleSaveName = async (e) => {
@@ -348,19 +311,17 @@ export default function Layout() {
             >
               <UserCog className="h-4 w-4" />
             </button>
-            {user.duesUnlocked && (
-              <NavLink
-                to="/dues"
-                title="Dues"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
-                  isDark
-                    ? 'border-[#1B3F57] bg-[#070E19] text-[#00CAA7]'
-                    : 'border-[#CDD5DF] bg-[#E7ECF2] text-[#008F7B]'
-                }`}
-              >
-                <ArrowLeftRight className="h-4 w-4" />
-              </NavLink>
-            )}
+            <NavLink
+              to="/dues"
+              title="Dues"
+              className={`p-1.5 rounded-lg border cursor-pointer ${
+                isDark
+                  ? 'border-[#1B3F57] bg-[#070E19] text-[#00CAA7]'
+                  : 'border-[#CDD5DF] bg-[#E7ECF2] text-[#008F7B]'
+              }`}
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+            </NavLink>
             <button
               onClick={handleLogout}
               className="p-1.5 text-[#5E6B7C] hover:text-rose-500 rounded-lg cursor-pointer"
@@ -377,7 +338,7 @@ export default function Layout() {
 
         {/* Mobile Fixed Bottom Navigation Bar */}
         <nav
-          className={`md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur border-t px-2 py-1.5 flex justify-around ${
+          className={`md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur border-t px-2 py-1.5 flex justify-around overflow-x-auto gap-1 ${
             isDark
               ? 'bg-[#0D1724]/95 border-[#1B3F57]'
               : 'bg-[#E9EDF2]/95 border-[#CDD5DF]'
@@ -491,45 +452,6 @@ export default function Layout() {
                 Update Password
               </button>
             </form>
-
-            {/* Feature Key Unlock Section */}
-            <div className="pt-4 border-t border-[#CCD3DE] dark:border-slate-800 space-y-2.5">
-              <p className="text-xs font-bold text-[#111923] dark:text-slate-300 flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5 text-[#008F7B] dark:text-[#00CAA7]" />
-                <span>Access Key</span>
-              </p>
-              {user.duesUnlocked ? (
-                <div className="p-2.5 rounded-xl bg-[#DCEBE6] dark:bg-emerald-500/15 border border-[#00B98B]/30 text-xs font-bold text-[#006C60] dark:text-emerald-300 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4" /> Dues Module Unlocked
-                  </span>
-                  <NavLink
-                    to="/dues"
-                    onClick={() => setIsProfileOpen(false)}
-                    className="underline text-[11px]"
-                  >
-                    Open Dues
-                  </NavLink>
-                </div>
-              ) : (
-                <form onSubmit={handleUnlockFeature} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={featureKeyInput}
-                    onChange={(e) => setFeatureKeyInput(e.target.value)}
-                    placeholder="Enter key..."
-                    className="flex-1 bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 rounded-xl py-2 px-3 text-xs text-[#111923] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00B98B]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingProfile || !featureKeyInput.trim()}
-                    className="px-4 py-2 text-xs font-bold rounded-xl bg-[#00B98B] hover:bg-[#059669] text-[#071C17] cursor-pointer disabled:opacity-50"
-                  >
-                    Unlock
-                  </button>
-                </form>
-              )}
-            </div>
           </div>
         </div>
       )}

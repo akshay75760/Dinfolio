@@ -1,5 +1,7 @@
 package com.dinfolio.dashboard;
 
+import com.dinfolio.calendar.dto.CalendarEventDto;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -11,7 +13,8 @@ public record TodayDashboardResponse(
         List<LogItemDto> todayLogs,
         WeeklyLearningSummary weeklyLearning,
         ImprovementPulse pulse,
-        WeeklySummary weeklySummary
+        WeeklySummary weeklySummary,
+        List<CalendarEventDto> upcomingEvents
 ) {
     public record FinanceSummary(
             BigDecimal todayTotal,

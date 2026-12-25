@@ -77,7 +77,7 @@ function formatDayName(dateStr) {
   }).format(dt);
 }
 
-export default function WeeklyReviewPage() {
+export default function WeeklyReviewPage({ embedded = false, exportTrigger = 0 }) {
   const { isDark } = useTheme();
   const queryClient = useQueryClient();
 
@@ -177,6 +177,12 @@ export default function WeeklyReviewPage() {
     }
   };
 
+  useEffect(() => {
+    if (exportTrigger > 0) {
+      handleExportCsv();
+    }
+  }, [exportTrigger]);
+
   const report = data?.report || {};
   const weekEnd = report.weekEndDate || shiftDateDays(selectedWeekStart, 6);
   const dailyTrend = Array.isArray(report.dailyExpenseTrend)
@@ -202,15 +208,25 @@ export default function WeeklyReviewPage() {
   return (
     <div className="space-y-6">
       {/* Header & Week Navigation Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+      <div
+        className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none ${
+          embedded ? 'p-4 sm:p-5' : 'p-6 sm:p-7'
+        }`}
+      >
         <div>
-          <div className="flex items-center gap-2.5 mb-1.5">
+          <div className="flex items-center gap-2.5 mb-1">
             <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
               <CalendarRange className="h-4 w-4 text-[#245D51] dark:text-emerald-400" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
-              Weekly Life Report &amp; Review
-            </h1>
+            {embedded ? (
+              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+                Weekly Life Report &amp; Review
+              </h2>
+            ) : (
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111923] dark:text-[#F3F7FC]">
+                Weekly Life Report &amp; Review
+              </h1>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
             {formatShortDate(selectedWeekStart)} – {formatShortDate(weekEnd)} ({selectedWeekStart})
@@ -258,15 +274,17 @@ export default function WeeklyReviewPage() {
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
 
-          <button
-            type="button"
-            disabled={downloading}
-            onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-[10px] text-xs font-bold bg-[#00B98B] hover:bg-[#059669] disabled:opacity-50 text-[#071C17] flex items-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={handleExportCsv}
+              className="px-3.5 py-2 rounded-[10px] text-xs font-bold bg-[#00B98B] hover:bg-[#059669] disabled:opacity-50 text-[#071C17] flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{downloading ? 'Exporting...' : 'Export CSV'}</span>
+            </button>
+          )}
         </div>
       </div>
 

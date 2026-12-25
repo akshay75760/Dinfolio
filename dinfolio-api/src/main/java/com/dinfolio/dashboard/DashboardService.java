@@ -10,6 +10,8 @@ import com.dinfolio.learning.LearningService;
 import com.dinfolio.learning.dto.WeeklyLearningResponse;
 import com.dinfolio.target.TargetService;
 import com.dinfolio.target.dto.TodayTargetsResponse;
+import com.dinfolio.calendar.UnifiedCalendarService;
+import com.dinfolio.calendar.dto.CalendarEventDto;
 import com.dinfolio.weeklyreview.WeeklyLifeReportService;
 import com.dinfolio.weeklyreview.dto.WeeklyReportDto;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class DashboardService {
     private final DailyLogRepository dailyLogRepository;
     private final LearningService learningService;
     private final WeeklyLifeReportService weeklyLifeReportService;
+    private final UnifiedCalendarService unifiedCalendarService;
 
     public DashboardService(
             ExpenseRepository expenseRepository,
@@ -37,7 +40,8 @@ public class DashboardService {
             TargetService targetService,
             DailyLogRepository dailyLogRepository,
             LearningService learningService,
-            WeeklyLifeReportService weeklyLifeReportService
+            WeeklyLifeReportService weeklyLifeReportService,
+            UnifiedCalendarService unifiedCalendarService
     ) {
         this.expenseRepository = expenseRepository;
         this.monthlyBudgetRepository = monthlyBudgetRepository;
@@ -45,6 +49,7 @@ public class DashboardService {
         this.dailyLogRepository = dailyLogRepository;
         this.learningService = learningService;
         this.weeklyLifeReportService = weeklyLifeReportService;
+        this.unifiedCalendarService = unifiedCalendarService;
     }
 
     @Transactional(readOnly = true)
@@ -157,6 +162,8 @@ public class DashboardService {
                 weeklyReport.learningCompletionPct()
         );
 
+        List<CalendarEventDto> upcomingEvents = unifiedCalendarService.getImportantUpcomingEvents(userId, queryDate);
+
         return new TodayDashboardResponse(
                 queryDate,
                 financeSummary,
@@ -164,7 +171,8 @@ public class DashboardService {
                 todayLogs,
                 weeklyLearning,
                 pulse,
-                weeklySummary
+                weeklySummary,
+                upcomingEvents
         );
     }
 }

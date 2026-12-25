@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
   Plus,
@@ -15,10 +16,12 @@ import {
   Clock,
   User,
   Calendar,
+  CalendarDays,
   CreditCard,
   Check,
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
+import CalendarPage from './CalendarPage';
 
 const PAYMENT_MODES = ['UPI', 'CASH', 'CARD', 'NETBANKING'];
 const FILTER_TABS = [
@@ -47,8 +50,14 @@ export default function DuesPage() {
     .format(new Date())
     .substring(0, 7);
 
-  // Page Section Tab: 'DUES' | 'EMI'
-  const [activeSection, setActiveSection] = useState('DUES');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab')?.toUpperCase();
+
+  // Page Section Tab: 'DUES' | 'EMI' | 'CALENDAR'
+  const [activeSection, setActiveSection] = useState(
+    initialTab === 'EMI' || initialTab === 'CALENDAR' ? initialTab : 'DUES'
+  );
+  const [calendarAddTrigger, setCalendarAddTrigger] = useState(0);
 
   // Filter & Search State
   const [activeFilter, setActiveFilter] = useState('ALL');
@@ -446,7 +455,7 @@ export default function DuesPage() {
       {/* =========================================================================
           1. HEADER WITH DUES / EMI SWITCHER
           ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
             <div className="w-8 h-8 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
@@ -457,17 +466,20 @@ export default function DuesPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-[#435269] dark:text-[#91A8BF] font-medium">
-            Track To Pay, To Receive & monthly EMI schedules • Separate from expenses
+            Track To Pay, To Receive, monthly EMI schedules &amp; unified calendar • Separate from expenses
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Section Switcher */}
-          <div className="flex p-1 rounded-[12px] bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+          {/* Section Switcher (Fixed Tab Navigation) */}
+          <div className="flex p-1 rounded-[12px] bg-[#E3E7ED] dark:bg-slate-950 border border-[#CCD3DE] dark:border-slate-800 overflow-x-auto shrink-0">
             <button
               type="button"
-              onClick={() => setActiveSection('DUES')}
-              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer ${
+              onClick={() => {
+                setCalendarAddTrigger(0);
+                setActiveSection('DUES');
+              }}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 activeSection === 'DUES'
                   ? 'bg-[#111317] text-white shadow-sm'
                   : 'text-[#435269] dark:text-slate-400'
@@ -477,8 +489,11 @@ export default function DuesPage() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveSection('EMI')}
-              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              onClick={() => {
+                setCalendarAddTrigger(0);
+                setActiveSection('EMI');
+              }}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 activeSection === 'EMI'
                   ? 'bg-[#111317] text-white shadow-sm'
                   : 'text-[#435269] dark:text-slate-400'
@@ -489,20 +504,54 @@ export default function DuesPage() {
                 <span className="h-2 w-2 rounded-full bg-rose-500" />
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCalendarAddTrigger(0);
+                setActiveSection('CALENDAR');
+              }}
+              className={`px-3.5 py-1.5 rounded-[9px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                activeSection === 'CALENDAR'
+                  ? 'bg-[#111317] text-white shadow-sm'
+                  : 'text-[#435269] dark:text-slate-400'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span>Calendar</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={activeSection === 'DUES' ? openAddDueModal : openAddEmiModal}
-            className="bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
-            <span>{activeSection === 'DUES' ? '+ Add Due Entry' : '+ Add EMI Plan'}</span>
-          </button>
+          {/* Fixed-Width Header Action Button Container */}
+          <div className="w-full sm:w-[168px] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeSection === 'DUES') {
+                  openAddDueModal();
+                } else if (activeSection === 'EMI') {
+                  openAddEmiModal();
+                } else {
+                  setCalendarAddTrigger((n) => n + 1);
+                }
+              }}
+              className="w-full h-10 bg-[#00B98B] hover:bg-[#059669] text-[#071C17] font-bold text-xs sm:text-sm px-4 rounded-[11px] shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0 text-[#071C17]" />
+              <span>
+                {activeSection === 'DUES'
+                  ? 'Add Due Entry'
+                  : activeSection === 'EMI'
+                  ? 'Add EMI Plan'
+                  : 'Add Event'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {activeSection === 'DUES' ? (
+      {activeSection === 'CALENDAR' ? (
+        <CalendarPage embedded addEventTrigger={calendarAddTrigger} />
+      ) : activeSection === 'DUES' ? (
         <>
 
       {/* =========================================================================
