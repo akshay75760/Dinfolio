@@ -32,6 +32,7 @@ public class AnalyticsService {
     private final TargetCompletionRepository completionRepository;
     private final TargetService targetService;
     private final WeeklyLearningItemRepository learningRepository;
+    private final SmartExpenseInsightService smartExpenseInsightService;
 
     public AnalyticsService(
             ExpenseRepository expenseRepository,
@@ -39,7 +40,8 @@ public class AnalyticsService {
             DailyTargetRepository targetRepository,
             TargetCompletionRepository completionRepository,
             TargetService targetService,
-            WeeklyLearningItemRepository learningRepository
+            WeeklyLearningItemRepository learningRepository,
+            SmartExpenseInsightService smartExpenseInsightService
     ) {
         this.expenseRepository = expenseRepository;
         this.monthlyBudgetRepository = monthlyBudgetRepository;
@@ -47,6 +49,7 @@ public class AnalyticsService {
         this.completionRepository = completionRepository;
         this.targetService = targetService;
         this.learningRepository = learningRepository;
+        this.smartExpenseInsightService = smartExpenseInsightService;
     }
 
     @Transactional(readOnly = true)
@@ -206,6 +209,8 @@ public class AnalyticsService {
             ));
         }
 
+        List<ExpenseInsightDto> smartInsights = smartExpenseInsightService.generateInsights(userId, ym, todayIst);
+
         return new AnalyticsOverviewResponse(
                 ym.toString(),
                 monthTotal,
@@ -219,7 +224,8 @@ public class AnalyticsService {
                 categoryComparison,
                 dailyTrend,
                 targetConsistency,
-                weeklyLearning
+                weeklyLearning,
+                smartInsights
         );
     }
 

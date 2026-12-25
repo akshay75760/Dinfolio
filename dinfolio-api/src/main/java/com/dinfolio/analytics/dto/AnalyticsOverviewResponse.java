@@ -16,5 +16,6 @@ public record AnalyticsOverviewResponse(
         List<CategoryComparisonDto> categoryComparison,
         List<DailySpendDto> dailyTrend,
         List<TargetConsistencyDto> targetConsistency,
-        List<WeeklyLearningCoverageDto> weeklyLearning
+        List<WeeklyLearningCoverageDto> weeklyLearning,
+        List<ExpenseInsightDto> smartInsights
 ) {}

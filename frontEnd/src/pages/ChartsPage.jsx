@@ -12,6 +12,12 @@ import {
   Grid,
   CheckCircle2,
   UtensilsCrossed,
+  Sparkles,
+  AlertTriangle,
+  AlertCircle,
+  TrendingDown,
+  Repeat,
+  Tag,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -93,6 +99,58 @@ export default function ChartsPage() {
   }));
   const targetConsistency = data?.targetConsistency || [];
   const weeklyLearning = data?.weeklyLearning || [];
+  const smartInsights = Array.isArray(data?.smartInsights) ? data.smartInsights : [];
+
+  const getInsightStyle = (severity) => {
+    switch (severity) {
+      case 'CRITICAL':
+        return {
+          card: 'bg-rose-500/10 border-rose-500/35 dark:bg-rose-950/30 dark:border-rose-500/40',
+          iconWrap: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+          badge: 'bg-rose-600 text-white',
+        };
+      case 'WARNING':
+        return {
+          card: 'bg-amber-500/10 border-amber-500/35 dark:bg-amber-950/25 dark:border-amber-500/35',
+          iconWrap: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+          badge: 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30',
+        };
+      case 'POSITIVE':
+        return {
+          card: 'bg-[#DCEBE6]/80 border-[#00B98B]/40 dark:bg-emerald-500/10 dark:border-emerald-500/30',
+          iconWrap: 'bg-[#00B98B]/20 text-[#006C60] dark:text-emerald-400',
+          badge: 'bg-[#00B98B] text-[#071C17]',
+        };
+      default:
+        return {
+          card: 'bg-[#E3E7ED]/70 border-[#CCD3DE] dark:bg-slate-950/70 dark:border-slate-800',
+          iconWrap: 'bg-[#DAE7F0] text-[#2D5F84] dark:bg-sky-500/15 dark:text-sky-400',
+          badge: 'bg-[#CCD3DE] text-[#111923] dark:bg-slate-800 dark:text-slate-200',
+        };
+    }
+  };
+
+  const renderInsightIcon = (type, severity) => {
+    if (type === 'BUDGET') {
+      return severity === 'CRITICAL' || severity === 'WARNING' ? (
+        <AlertTriangle className="h-4 w-4" />
+      ) : (
+        <CheckCircle2 className="h-4 w-4" />
+      );
+    }
+    if (type === 'COMPARISON') {
+      return severity === 'POSITIVE' ? (
+        <TrendingDown className="h-4 w-4" />
+      ) : (
+        <TrendingUp className="h-4 w-4" />
+      );
+    }
+    if (type === 'ANOMALY') return <AlertCircle className="h-4 w-4" />;
+    if (type === 'RECURRING') return <Repeat className="h-4 w-4" />;
+    if (type === 'CATEGORY') return <Tag className="h-4 w-4" />;
+    if (type === 'PEAK') return <Calendar className="h-4 w-4" />;
+    return <Sparkles className="h-4 w-4" />;
+  };
 
   return (
     <div className="space-y-6">
@@ -218,6 +276,67 @@ export default function ChartsPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* =========================================================================
+              SMART EXPENSE INSIGHTS
+              ========================================================================= */}
+          <div className="p-6 sm:p-7 rounded-[20px] bg-[#EFF1F5] dark:bg-slate-900 border border-[#CCD3DE] dark:border-slate-800 shadow-[0_4px_18px_rgba(37,46,62,0.045)] dark:shadow-none">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#DCEBE6] dark:bg-emerald-500/15 flex items-center justify-center">
+                  <Sparkles className="h-3.5 w-3.5 text-[#245D51] dark:text-emerald-400" />
+                </div>
+                <h2 className="text-sm sm:text-base font-bold text-[#111923] dark:text-[#F3F7FC]">
+                  Smart Expense Insights ({selectedMonth})
+                </h2>
+              </div>
+              <span className="text-xs font-semibold text-[#637083] dark:text-slate-400">
+                Automated spend, anomaly, budget & recurring analysis
+              </span>
+            </div>
+
+            {!smartInsights.length ? (
+              <div className="p-6 text-center text-xs text-[#637083] dark:text-slate-500 rounded-[14px] border border-dashed border-[#CCD3DE] dark:border-slate-800">
+                No spending insights available for {selectedMonth} yet.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {smartInsights.map((insight) => {
+                  const style = getInsightStyle(insight.severity);
+                  return (
+                    <div
+                      key={insight.id}
+                      className={`p-4 rounded-[14px] border transition flex flex-col justify-between gap-2.5 ${style.card}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconWrap}`}
+                          >
+                            {renderInsightIcon(insight.type, insight.severity)}
+                          </div>
+                          <h3 className="text-xs sm:text-sm font-extrabold text-[#111923] dark:text-[#F3F7FC] leading-snug">
+                            {insight.title}
+                          </h3>
+                        </div>
+                        {insight.metric && (
+                          <span
+                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${style.badge}`}
+                          >
+                            {insight.metric}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-[#435269] dark:text-slate-300 font-medium leading-relaxed">
+                        {insight.message}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* =========================================================================
               3. TWO EQUAL-WIDTH LARGE CHARTS (DONUT & 30-DAY DAILY BAR)
               ========================================================================= */}
