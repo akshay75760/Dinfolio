@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ArrowLeftRight,
   KeyRound,
+  PiggyBank,
 } from 'lucide-react';
 import { useHealthWakeup } from '../hooks/useHealthWakeup';
 import { useTheme } from '../context/ThemeContext';
@@ -24,6 +25,7 @@ import apiClient from '../api/apiClient';
 const NAV_ITEMS = [
   { path: '/', label: 'Today', icon: Calendar },
   { path: '/expenses', label: 'Expenses', icon: Wallet },
+  { path: '/savings', label: 'Savings', icon: PiggyBank },
   { path: '/targets', label: 'Targets', icon: CheckSquare },
   { path: '/learning', label: 'Learning', icon: BookOpen },
   { path: '/charts', label: 'Charts', icon: TrendingUp },
@@ -49,10 +51,11 @@ export default function Layout() {
     ? [
         NAV_ITEMS[0],
         NAV_ITEMS[1],
-        { path: '/dues', label: 'Dues', icon: ArrowLeftRight },
         NAV_ITEMS[2],
+        { path: '/dues', label: 'Dues', icon: ArrowLeftRight },
         NAV_ITEMS[3],
         NAV_ITEMS[4],
+        NAV_ITEMS[5],
       ]
     : NAV_ITEMS;
 
